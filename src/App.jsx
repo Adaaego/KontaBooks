@@ -1,55 +1,79 @@
-import { Badge } from "./components/ui/Badge";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
+import { DashboardLayout } from "./layouts/DashboardLayout";
+import { TooltipProvider } from "./components/ui/Tooltip";
+import { Toaster } from "./components/ui/Toast";
+import { navigationItems } from "./config/navigation";
 
+// Temporary page content until individual modules are implemented.
+function PagePlaceholder({ title }) {
+  return (
+    <div className="animate-fade-in space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {title}
+        </h1>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          This module is under development.
+        </p>
+      </div>
+
+      <div className="flex min-h-64 items-center justify-center rounded-card border border-dashed border-border bg-surface p-8">
+        <p className="text-sm text-muted-foreground">
+          Content coming soon.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Configure application routes and global UI providers.
 export default function App() {
   return (
-    <main className="min-h-screen bg-background p-8">
-      <div className="mx-auto max-w-3xl space-y-8">
+    <TooltipProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Temporary entry point during development */}
+          <Route
+            path="/"
+            element={<Navigate to="/dashboard" replace />}
+          />
 
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Badge components
-          </h1>
+          {/* Dashboard routes share a persistent application layout */}
+          <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route
+              index
+              element={<PagePlaceholder title="Overview" />}
+            />
 
-          <p className="mt-1 text-muted-foreground">
-            KontaBooks design system
-          </p>
-        </div>
+            {navigationItems
+              .filter((item) => item.id !== "overview")
+              .map((item) => (
+                <Route
+                  key={item.id}
+                  path={item.path.replace("/dashboard/", "")}
+                  element={
+                    <PagePlaceholder title={item.label} />
+                  }
+                />
+              ))}
+          </Route>
 
-        {/* Preview the available badge variants */}
-        <section className="space-y-4 rounded-card border bg-card p-6 shadow-card">
-          <h2 className="font-semibold">
-            Badge variants
-          </h2>
+          {/* Temporary fallback for unknown routes */}
+          <Route
+            path="*"
+            element={<Navigate to="/dashboard" replace />}
+          />
+        </Routes>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge>Default</Badge>
-            <Badge variant="secondary">Secondary</Badge>
-            <Badge variant="outline">Outline</Badge>
-            <Badge variant="ghost">Ghost</Badge>
-            <Badge variant="link">Link</Badge>
-            <Badge variant="success">Success</Badge>
-            <Badge variant="warning">Warning</Badge>
-            <Badge variant="destructive">Destructive</Badge>
-            <Badge variant="info">Information</Badge>
-            <Badge variant="neutral">Neutral</Badge>
-          </div>
-        </section>
-
-        {/* Preview the available badge sizes */}
-        <section className="space-y-4 rounded-card border bg-card p-6 shadow-card">
-          <h2 className="font-semibold">
-            Badge sizes
-          </h2>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge size="sm">Small</Badge>
-            <Badge size="md">Medium</Badge>
-            <Badge size="lg">Large</Badge>
-          </div>
-        </section>
-
-      </div>
-    </main>
+        <Toaster />
+      </BrowserRouter>
+    </TooltipProvider>
   );
 }
