@@ -9,6 +9,7 @@ import { DashboardLayout } from "./layouts/DashboardLayout";
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { Toaster } from "./components/ui/Toast";
 import { navigationItems } from "./config/navigation";
+import { OverviewTab } from "./tabs/OverviewTab";
 
 // Temporary page content until individual modules are implemented.
 function PagePlaceholder({ title }) {
@@ -47,10 +48,7 @@ export default function App() {
 
           {/* Dashboard routes share a persistent application layout */}
           <Route path="/dashboard" element={<DashboardLayout />}>
-            <Route
-              index
-              element={<PagePlaceholder title="Overview" />}
-            />
+            <Route index element={<OverviewTab />} />
 
             {navigationItems
               .filter((item) => item.id !== "overview")
