@@ -13,7 +13,7 @@ import { navigationItems } from "./config/navigation";
 // Temporary page content until individual modules are implemented.
 function PagePlaceholder({ title }) {
   return (
-    <div className="animate-fade-in space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           {title}

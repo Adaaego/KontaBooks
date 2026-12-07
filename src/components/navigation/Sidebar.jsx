@@ -19,7 +19,6 @@ function SidebarLink({ item, onNavigate }) {
           "min-h-10 rounded-control px-3 py-2.5",
           "text-sm font-medium",
           "transition-colors duration-200 ease-smooth",
-
           isActive
             ? "bg-primary-light text-primary"
             : "text-secondary-foreground hover:bg-muted hover:text-foreground"
@@ -37,16 +36,17 @@ function SidebarLink({ item, onNavigate }) {
   );
 }
 
-// Render the main application navigation.
-// The same component can be reused inside the mobile navigation sheet.
+// Render the shared desktop and mobile sidebar.
 function Sidebar({
   className,
   businessName,
   onNavigate,
   onClose,
+  ...props
 }) {
   return (
     <aside
+      {...props}
       className={cn(
         "flex h-full w-64 shrink-0 flex-col",
         "border-r border-border bg-surface",

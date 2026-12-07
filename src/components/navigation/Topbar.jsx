@@ -17,6 +17,7 @@ function Topbar({
   const initials = user?.displayName
     ?.trim()
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((name) => name[0].toUpperCase())
     .join("");
