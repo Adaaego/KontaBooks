@@ -1,19 +1,183 @@
+@import "@fontsource-variable/dm-sans";
 @import "tailwindcss";
 
-:root {
-  font-family: system-ui, sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Application design tokens */
+@theme {
+  /* Typography */
+  --font-sans: "DM Sans Variable", sans-serif;
+
+  /* Brand colours */
+  --color-primary: #047857;
+  --color-primary-hover: #065f46;
+  --color-primary-light: #ecfdf5;
+  --color-primary-foreground: #ffffff;
+
+  /* Application surfaces */
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+  --color-surface: #ffffff;
+
+  /* Card surfaces */
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+
+  /* Secondary colours */
+  --color-secondary: #f1f5f9;
+  --color-secondary-foreground: #475569;
+
+  /* Muted colours and supporting text */
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
+  --color-subtle: #94a3b8;
+
+  /* Interactive accents */
+  --color-accent: #ecfdf5;
+  --color-accent-foreground: #065f46;
+
+  /* Borders and focus indicators */
+  --color-border: #e2e8f0;
+  --color-input: #cbd5e1;
+  --color-ring: #047857;
+
+  /* Success states */
+  --color-success: #15803d;
+  --color-success-light: #f0fdf4;
+
+  /* Warning states */
+  --color-warning: #b45309;
+  --color-warning-light: #fffbeb;
+
+  /* Error and destructive states */
+  --color-destructive: #b91c1c;
+  --color-destructive-light: #fef2f2;
+
+  /* Informational states */
+  --color-info: #1d4ed8;
+  --color-info-light: #eff6ff;
+
+  /* Data visualisation */
+  --color-chart-1: #047857;
+  --color-chart-2: #94a3b8;
+  --color-chart-3: #0d9488;
+  --color-chart-4: #d97706;
+  --color-chart-5: #dc2626;
+
+  /* Component border radii */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-dialog: 1rem;
+
+  /* Subtle elevation for cards and floating elements */
+  --shadow-card: 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-dropdown: 0 4px 16px rgb(15 23 42 / 0.08);
+  --shadow-dialog: 0 16px 48px rgb(15 23 42 / 0.12);
+
+  /* Consistent animation timing */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-slide-up: slide-up 250ms var(--ease-smooth);
+  --animate-scale-in: scale-in 200ms var(--ease-smooth);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+/* Global application styles */
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color-scheme: light;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Keep keyboard navigation visible and accessible */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-primary-light);
+    color: var(--color-primary-hover);
+  }
 }
 
-#root {
-  min-height: 100vh;
+/* Respect the user's operating system motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
