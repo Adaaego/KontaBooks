@@ -14,11 +14,13 @@ import { navigationItems } from "./config/navigation";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { ProductsTab } from "./tabs/ProductsTab";
 import { SellTab } from "./tabs/SellTab";
+import { SalesTab } from "./tabs/SalesTab";
 
 const implementedPages = {
   overview: OverviewTab,
   products: ProductsTab,
   sell: SellTab,
+  sales: SalesTab,
 };
 
 // Temporary placeholder for modules under development.
