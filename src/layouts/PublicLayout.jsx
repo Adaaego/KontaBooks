@@ -1,9 +1,24 @@
-import { Link, Outlet } from "react-router-dom";
+import { Link, useLocation, useOutlet } from "react-router-dom";
+
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+
 import {
   Store,
   ArrowLeft,
   Check,
 } from "lucide-react";
+
+import {
+  pageVariants,
+  staggerContainer,
+  staggerItem,
+  reducedMotionVariants,
+  reducedMotionRevealVariants,
+} from "../lib/motion";
 
 const benefits = [
   "Record every sale, no matter how small.",
@@ -12,8 +27,24 @@ const benefits = [
   "Manage your business and staff in one place.",
 ];
 
-// Shared layout for authentication pages.
+// Shared animated layout for authentication pages.
 function PublicLayout() {
+  const location = useLocation();
+  const outlet = useOutlet();
+  const prefersReducedMotion = useReducedMotion();
+
+  const formVariants = prefersReducedMotion
+    ? reducedMotionVariants
+    : pageVariants;
+
+  const contentVariants = prefersReducedMotion
+    ? reducedMotionRevealVariants
+    : staggerItem;
+
+  const containerVariants = prefersReducedMotion
+    ? reducedMotionRevealVariants
+    : staggerContainer;
+
   return (
     <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[0.9fr_1.1fr]">
       {/* Brand and product information */}
@@ -42,28 +73,47 @@ function PublicLayout() {
           </span>
         </Link>
 
-        {/* Product messaging */}
-        <div className="relative my-16 max-w-lg animate-slide-up">
-          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
+        {/* Animated product messaging */}
+        <motion.div
+          className="relative my-16 max-w-lg"
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          <motion.p
+            variants={contentVariants}
+            className="mb-5 text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300"
+          >
             Built for everyday businesses
-          </p>
+          </motion.p>
 
-          <h1 className="text-4xl font-bold leading-[1.15] tracking-tight xl:text-5xl">
+          <motion.h1
+            variants={contentVariants}
+            className="text-4xl font-bold leading-[1.15] tracking-tight xl:text-5xl"
+          >
             Run your shop.
+
             <span className="mt-2 block text-emerald-300">
               Know your numbers.
             </span>
-          </h1>
+          </motion.h1>
 
-          <p className="mt-6 text-base leading-relaxed text-emerald-100/70">
+          <motion.p
+            variants={contentVariants}
+            className="mt-6 text-base leading-relaxed text-emerald-100/70"
+          >
             Everything you need to manage your business,
             without complicated spreadsheets or paperwork.
-          </p>
+          </motion.p>
 
-          <div className="mt-10 space-y-5">
+          <motion.div
+            variants={containerVariants}
+            className="mt-10 space-y-5"
+          >
             {benefits.map((benefit) => (
-              <div
+              <motion.div
                 key={benefit}
+                variants={contentVariants}
                 className="flex items-center gap-3"
               >
                 <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/10">
@@ -73,10 +123,10 @@ function PublicLayout() {
                 <p className="text-sm text-emerald-50">
                   {benefit}
                 </p>
-              </div>
+              </motion.div>
             ))}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         <p className="relative text-xs text-emerald-100/50">
           Built for businesses in Ghana.
@@ -84,7 +134,7 @@ function PublicLayout() {
       </aside>
 
       {/* Authentication workspace */}
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="flex items-center justify-between gap-4 px-5 py-6 sm:px-10 lg:px-12">
           {/* Mobile branding */}
           <Link
@@ -102,18 +152,28 @@ function PublicLayout() {
 
           <Link
             to="/"
-            className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+            className="group ml-auto inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4 transition-transform duration-200 group-hover:-translate-x-1" />
 
             <span>Back to home</span>
           </Link>
         </header>
 
-        {/* Login or registration content */}
+        {/* Animate forms independently of the shared layout */}
         <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-10 lg:py-16">
           <div className="w-full max-w-md">
-            <Outlet />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                variants={formVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {outlet}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </main>
 
