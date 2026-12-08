@@ -78,10 +78,7 @@ function WorkspaceAccessError({ message }) {
         </p>
 
         {error && (
-          <p
-            role="alert"
-            className="mt-3 text-sm text-destructive"
-          >
+          <p role="alert" className="mt-3 text-sm text-destructive">
             {error}
           </p>
         )}
@@ -236,7 +233,7 @@ function BusinessSettings() {
   );
 }
 
-// Animate public pages without affecting dashboard navigation.
+// Animate public pages using opacity only.
 function PublicPageTransition({ children }) {
   const prefersReducedMotion = useReducedMotion();
 
@@ -257,50 +254,56 @@ function PublicPageTransition({ children }) {
   );
 }
 
-// Handle transitions between public routes.
+// Handle public navigation independently of the dashboard.
 function PublicRoutes() {
   const location = useLocation();
   const { login, registerOwner } = useAuth();
 
-  // Keep the authentication layout mounted when switching
-  // between login and registration.
-  const isAuthPage =
-    location.pathname === "/login" ||
-    location.pathname === "/register";
+  const pathname = location.pathname
+    .replace(/\/+$/, "")
+    .toLowerCase();
 
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname === "/register";
+
+  // Preserve the shared authentication layout when
+  // switching between login and registration.
   const transitionKey = isAuthPage
     ? "authentication"
     : location.pathname;
 
   return (
-    <AnimatePresence mode="wait">
-      <PublicPageTransition key={transitionKey}>
-        <Routes location={location}>
-          {/* Public landing page */}
-          <Route path="/" element={<LandingPage />} />
+    <div className="min-h-dvh bg-white">
+      <AnimatePresence mode="wait" initial={false}>
+        <PublicPageTransition key={transitionKey}>
+          <Routes location={location}>
+            {/* Public landing page */}
+            <Route path="/" element={<LandingPage />} />
 
-          {/* Authentication pages */}
-          <Route element={<GuestRoute />}>
-            <Route element={<PublicLayout />}>
-              <Route
-                path="/login"
-                element={<LoginPage onLogin={login} />}
-              />
+            {/* Authentication pages */}
+            <Route element={<GuestRoute />}>
+              <Route element={<PublicLayout />}>
+                <Route
+                  path="/login"
+                  element={<LoginPage onLogin={login} />}
+                />
 
-              <Route
-                path="/register"
-                element={
-                  <RegisterPage onRegister={registerOwner} />
-                }
-              />
+                <Route
+                  path="/register"
+                  element={
+                    <RegisterPage onRegister={registerOwner} />
+                  }
+                />
+              </Route>
             </Route>
-          </Route>
 
-          {/* Handle unknown public routes */}
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </PublicPageTransition>
-    </AnimatePresence>
+            {/* Handle unknown public routes */}
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </PublicPageTransition>
+      </AnimatePresence>
+    </div>
   );
 }
 
