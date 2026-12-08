@@ -1,4 +1,12 @@
 import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  staggerContainer,
+  staggerItem,
+  previewVariants,
+  revealViewport,
+  reducedMotionRevealVariants,
+} from "../lib/motion";
 import {
   Store,
   ArrowRight,
@@ -456,6 +464,17 @@ function DashboardPreview() {
 }
 
 function LandingPage() {
+  const prefersReducedMotion = useReducedMotion();
+  const container = prefersReducedMotion
+    ? reducedMotionRevealVariants
+    : staggerContainer;
+  const item = prefersReducedMotion
+    ? reducedMotionRevealVariants
+    : staggerItem;
+  const preview = prefersReducedMotion
+    ? reducedMotionRevealVariants
+    : previewVariants;
+
   return (
     <div className="flex min-h-dvh flex-col bg-white">
       <LandingHeader />
@@ -464,21 +483,26 @@ function LandingPage() {
         <section className="relative isolate overflow-hidden bg-linear-to-b from-white via-slate-50/70 to-white">
           <div className="mx-auto max-w-7xl px-5 pb-20 pt-16 sm:px-8 sm:pt-24">
             {/* Hero content */}
-            <div className="mx-auto max-w-3xl animate-slide-up text-center">
-              <h1 className="text-4xl font-semibold leading-[1.08] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
+            <motion.div
+              className="mx-auto max-w-3xl text-center"
+              variants={container}
+              initial="hidden"
+              animate="visible"
+            >
+              <motion.h1 variants={item} className="text-4xl font-semibold leading-[1.08] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
                 Run your shop.
                 <span className="mt-1 block text-primary">
                   Know your numbers.
                 </span>
-              </h1>
+              </motion.h1>
 
-              <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <motion.p variants={item} className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
                 Manage your sales, stock, profits and debts without
                 complicated spreadsheets or piles of notebooks. Everything
                 your shop needs, in one simple place.
-              </p>
+              </motion.p>
 
-              <div className="mt-8">
+              <motion.div variants={item} className="mt-8">
                 <Link
                   to="/register"
                   className="inline-flex min-h-13 items-center justify-center gap-3 rounded-control bg-primary px-8 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-primary-hover active:scale-[0.98]"
@@ -486,9 +510,9 @@ function LandingPage() {
                   Get Started
                   <ArrowRight className="size-4" />
                 </Link>
-              </div>
+              </motion.div>
 
-              <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3">
+              <motion.div variants={item} className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3">
                 {[
                   "No email required",
                   "Easy to use",
@@ -502,13 +526,22 @@ function LandingPage() {
                     {item}
                   </span>
                 ))}
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
 
             {/* Dashboard showcase */}
-            <div className="mt-14 animate-fade-in sm:mt-16">
+            <motion.div
+              className="mt-14 sm:mt-16"
+              variants={preview}
+              initial="hidden"
+              whileInView="visible"
+              viewport={revealViewport}
+            >
+              <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
+                Dashboard preview · Illustrative data
+              </p>
               <DashboardPreview />
-            </div>
+            </motion.div>
           </div>
         </section>
       </main>
