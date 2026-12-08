@@ -7,54 +7,78 @@ export const easing = {
 
 // Consistent animation durations in seconds.
 export const duration = {
-  fast: 0.15,
-  normal: 0.25,
-  slow: 0.4,
-  reveal: 0.6,
+  fast: 0.2,
+  normal: 0.35,
+  slow: 0.55,
+  reveal: 0.7,
+  pageExit: 0.25,
+  sidebar: 0.35,
 };
 
 // Shared spring configurations.
 export const springs = {
   snappy: {
     type: "spring",
-    stiffness: 400,
-    damping: 35,
+    stiffness: 320,
+    damping: 30,
     mass: 0.8,
   },
 
   smooth: {
     type: "spring",
-    stiffness: 260,
-    damping: 30,
+    stiffness: 220,
+    damping: 28,
     mass: 1,
   },
 
   layout: {
     type: "spring",
-    stiffness: 350,
-    damping: 35,
+    stiffness: 280,
+    damping: 32,
+    mass: 1,
   },
 };
 
-// Public page transitions.
+// Full-page transitions use opacity only to avoid
+// unnecessary transforms on large application surfaces.
 export const pageVariants = {
   initial: {
     opacity: 0,
-    y: 12,
   },
 
   animate: {
     opacity: 1,
-    y: 0,
     transition: {
       duration: duration.slow,
-      ease: easing.enter,
+      ease: easing.smooth,
     },
   },
 
   exit: {
     opacity: 0,
-    y: -6,
+    transition: {
+      duration: duration.pageExit,
+      ease: easing.exit,
+    },
+  },
+};
+
+// Authentication form transitions.
+export const formVariants = {
+  initial: {
+    opacity: 0,
+  },
+
+  animate: {
+    opacity: 1,
+    transition: {
+      duration: duration.normal,
+      ease: easing.smooth,
+    },
+  },
+
+  exit: {
+    opacity: 0,
     transition: {
       duration: duration.fast,
       ease: easing.exit,
@@ -62,11 +86,11 @@ export const pageVariants = {
   },
 };
 
-// Faster transitions for dashboard tabs.
+// Dashboard tab transitions.
 export const tabVariants = {
   initial: {
     opacity: 0,
-    y: 6,
+    y: 4,
   },
 
   animate: {
@@ -80,9 +104,8 @@ export const tabVariants = {
 
   exit: {
     opacity: 0,
-    y: -4,
     transition: {
-      duration: 0.12,
+      duration: 0.15,
       ease: easing.exit,
     },
   },
@@ -107,7 +130,7 @@ export const fadeVariants = {
 export const revealVariants = {
   hidden: {
     opacity: 0,
-    y: 20,
+    y: 16,
   },
 
   visible: {
@@ -115,7 +138,7 @@ export const revealVariants = {
     y: 0,
     transition: {
       duration: duration.reveal,
-      ease: easing.enter,
+      ease: easing.smooth,
     },
   },
 };
@@ -126,14 +149,32 @@ export const staggerContainer = {
 
   visible: {
     transition: {
-      delayChildren: 0.08,
-      staggerChildren: 0.1,
+      delayChildren: 0.1,
+      staggerChildren: 0.12,
     },
   },
 };
 
 // Individual elements within a staggered group.
 export const staggerItem = {
+  hidden: {
+    opacity: 0,
+    y: 12,
+  },
+
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: duration.slow,
+      ease: easing.smooth,
+    },
+  },
+};
+
+// Dashboard preview uses a fade and subtle movement
+// without scaling the entire dashboard surface.
+export const previewVariants = {
   hidden: {
     opacity: 0,
     y: 16,
@@ -143,27 +184,8 @@ export const staggerItem = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: duration.slow,
-      ease: easing.enter,
-    },
-  },
-};
-
-// Landing page dashboard preview.
-export const previewVariants = {
-  hidden: {
-    opacity: 0,
-    y: 24,
-    scale: 0.98,
-  },
-
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.7,
-      ease: easing.enter,
+      duration: 0.8,
+      ease: easing.smooth,
     },
   },
 };
@@ -182,14 +204,14 @@ export const interactions = {
 
   card: {
     whileHover: {
-      y: -4,
+      y: -3,
     },
     transition: springs.smooth,
   },
 
   iconButton: {
     whileTap: {
-      scale: 0.92,
+      scale: 0.95,
     },
     transition: springs.snappy,
   },
