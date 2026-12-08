@@ -72,9 +72,12 @@
   --shadow-dropdown: 0 4px 16px rgb(15 23 42 / 0.08);
   --shadow-dialog: 0 16px 48px rgb(15 23 42 / 0.12);
 
-  /* Consistent animation timing */
+  /* Motion timing for lightweight CSS interactions */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
+  /* Lightweight component animations */
   --animate-fade-in: fade-in 200ms ease-out;
   --animate-slide-up: slide-up 250ms var(--ease-smooth);
   --animate-scale-in: scale-in 200ms var(--ease-smooth);
@@ -112,21 +115,6 @@
       transform: scale(1);
     }
   }
-
-  /* Page transition */
---animate-page-enter: page-enter 250ms var(--ease-smooth);
-
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 }
 
 /* Global application styles */
@@ -138,6 +126,10 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   * {
@@ -195,5 +187,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
 }
