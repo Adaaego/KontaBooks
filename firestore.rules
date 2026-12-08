@@ -1,0 +1,130 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Check whether the user is authenticated.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Reference the authenticated user's profile.
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // Reference a business workspace.
+    function businessPath(businessId) {
+      return /databases/$(database)/documents/businesses/$(businessId);
+    }
+
+    // Reference the authenticated user's business membership.
+    function membershipPath(businessId) {
+      return /databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid);
+    }
+
+    // Check whether the user has an active account.
+    function hasActiveAccount() {
+      return isAuthenticated()
+        && exists(userPath())
+        && get(userPath()).data.status == "active";
+    }
+
+    // Check whether the user belongs to the business.
+    function hasActiveMembership(businessId) {
+      return hasActiveAccount()
+        && get(userPath()).data.businessId == businessId
+        && exists(membershipPath(businessId))
+        && get(membershipPath(businessId)).data.status == "active"
+        && get(membershipPath(businessId)).data.role in [
+          "owner",
+          "manager",
+          "attendant"
+        ];
+    }
+
+    // Check whether the user has completed password setup.
+    function hasCompletedPasswordSetup(businessId) {
+      return hasActiveMembership(businessId)
+        && get(userPath()).data.mustChangePassword == false
+        && get(membershipPath(businessId)).data.mustChangePassword == false;
+    }
+
+    // Check whether the business is active.
+    function isActiveBusiness(businessId) {
+      return exists(businessPath(businessId))
+        && get(businessPath(businessId)).data.status == "active";
+    }
+
+    // Check whether the user can access the workspace.
+    function hasWorkspaceAccess(businessId) {
+      return hasCompletedPasswordSetup(businessId)
+        && isActiveBusiness(businessId);
+    }
+
+    // Check the user's business role.
+    function hasRole(businessId, roles) {
+      return hasWorkspaceAccess(businessId)
+        && get(membershipPath(businessId)).data.role in roles;
+    }
+
+    function isOwner(businessId) {
+      return hasRole(businessId, ["owner"]);
+    }
+
+    function isManager(businessId) {
+      return hasRole(businessId, ["manager"]);
+    }
+
+    function isAttendant(businessId) {
+      return hasRole(businessId, ["attendant"]);
+    }
+
+    // User profiles.
+    match /users/{userId} {
+      allow get: if isAuthenticated()
+        && request.auth.uid == userId;
+
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Business workspaces.
+    match /businesses/{businessId} {
+
+      allow get: if hasWorkspaceAccess(businessId);
+
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      // Business memberships.
+      match /members/{memberId} {
+
+        // Users can read their own membership during login.
+        allow get: if (
+          hasActiveAccount()
+          && request.auth.uid == memberId
+          && get(userPath()).data.businessId == businessId
+        ) || isOwner(businessId);
+
+        allow list: if isOwner(businessId);
+
+        allow create, update, delete: if false;
+      }
+
+      // Business settings.
+      match /settings/{settingId} {
+        allow get: if hasWorkspaceAccess(businessId)
+          && settingId == "general";
+
+        allow list: if false;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Deny access to collections without explicit rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
