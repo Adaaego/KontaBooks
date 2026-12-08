@@ -12,7 +12,10 @@ import {
   Check,
 } from "lucide-react";
 
-import { easing } from "../lib/motion";
+import {
+  formVariants,
+  reducedMotionVariants,
+} from "../lib/motion";
 
 const benefits = [
   "Record every sale, no matter how small.",
@@ -26,6 +29,10 @@ function PublicLayout() {
   const location = useLocation();
   const outlet = useOutlet();
   const prefersReducedMotion = useReducedMotion();
+
+  const transitionVariants = prefersReducedMotion
+    ? reducedMotionVariants
+    : formVariants;
 
   return (
     <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[0.9fr_1.1fr]">
@@ -51,18 +58,8 @@ function PublicLayout() {
           </span>
         </Link>
 
-        {/* Product messaging */}
-        <motion.div
-          initial={{
-            opacity: prefersReducedMotion ? 1 : 0,
-          }}
-          animate={{ opacity: 1 }}
-          transition={{
-            duration: prefersReducedMotion ? 0 : 0.35,
-            ease: easing.smooth,
-          }}
-          className="mt-16 max-w-lg xl:mt-20"
-        >
+        {/* Keep product messaging stable during form transitions */}
+        <div className="mt-16 max-w-lg xl:mt-20">
           <p className="mb-5 text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
             Built for everyday businesses
           </p>
@@ -96,7 +93,7 @@ function PublicLayout() {
               </div>
             ))}
           </div>
-        </motion.div>
+        </div>
 
         <p className="mt-auto pt-10 text-xs text-emerald-100/50">
           Built for businesses in Ghana.
@@ -136,17 +133,10 @@ function PublicLayout() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={location.pathname}
-                initial={{
-                  opacity: prefersReducedMotion ? 1 : 0,
-                }}
-                animate={{ opacity: 1 }}
-                exit={{
-                  opacity: prefersReducedMotion ? 1 : 0,
-                }}
-                transition={{
-                  duration: prefersReducedMotion ? 0 : 0.2,
-                  ease: easing.smooth,
-                }}
+                variants={transitionVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
               >
                 {outlet}
               </motion.div>
