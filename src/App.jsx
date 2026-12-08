@@ -6,10 +6,13 @@ import {
 } from "react-router-dom";
 
 import { DashboardLayout } from "./layouts/DashboardLayout";
+import { PublicLayout } from "./layouts/PublicLayout";
+
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { Toaster } from "./components/ui/Toast";
 
 import { LandingPage } from "./pages/LandingPage";
+import { LoginPage } from "./pages/LoginPage";
 
 import { OverviewTab } from "./tabs/OverviewTab";
 import { ProductsTab } from "./tabs/ProductsTab";
@@ -27,17 +30,18 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
 
-          {/* Temporary routes until authentication is implemented */}
-          <Route
-            path="/login"
-            element={<Navigate to="/dashboard" replace />}
-          />
+          {/* Public authentication pages */}
+          <Route element={<PublicLayout />}>
+            <Route path="/login" element={<LoginPage />} />
 
-          <Route
-            path="/register"
-            element={<Navigate to="/dashboard" replace />}
-          />
+            {/* Temporary route until registration is implemented */}
+            <Route
+              path="/register"
+              element={<Navigate to="/login" replace />}
+            />
+          </Route>
 
+          {/* Business workspace */}
           <Route
             path="/dashboard"
             element={<DashboardLayout />}
