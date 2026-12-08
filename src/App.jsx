@@ -1,10 +1,25 @@
+import { useState } from "react";
+
 import {
   BrowserRouter,
   Routes,
   Route,
   Navigate,
   Outlet,
+  useLocation,
 } from "react-router-dom";
+
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+
+import {
+  pageVariants,
+  reducedMotionVariants,
+} from "./lib/motion";
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
@@ -29,8 +44,6 @@ import { ReturnsTab } from "./tabs/ReturnsTab";
 import { CustomerDebtsTab } from "./tabs/CustomerDebtsTab";
 import { SupplierDebtsTab } from "./tabs/SupplierDebtsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
-
-import { useState } from "react";
 
 // Display an error when the authenticated user cannot
 // access their business workspace.
@@ -65,7 +78,10 @@ function WorkspaceAccessError({ message }) {
         </p>
 
         {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="mt-3 text-sm text-destructive"
+          >
             {error}
           </p>
         )}
@@ -220,32 +236,79 @@ function BusinessSettings() {
   );
 }
 
-// Define application routes within the authentication provider.
-function AppRoutes() {
-  const { login, registerOwner } = useAuth();
+// Animate public pages without affecting dashboard navigation.
+function PublicPageTransition({ children }) {
+  const prefersReducedMotion = useReducedMotion();
 
   return (
+    <motion.div
+      className="min-h-dvh"
+      variants={
+        prefersReducedMotion
+          ? reducedMotionVariants
+          : pageVariants
+      }
+      initial="initial"
+      animate="animate"
+      exit="exit"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+// Handle transitions between public routes.
+function PublicRoutes() {
+  const location = useLocation();
+  const { login, registerOwner } = useAuth();
+
+  // Keep the authentication layout mounted when switching
+  // between login and registration.
+  const isAuthPage =
+    location.pathname === "/login" ||
+    location.pathname === "/register";
+
+  const transitionKey = isAuthPage
+    ? "authentication"
+    : location.pathname;
+
+  return (
+    <AnimatePresence mode="wait">
+      <PublicPageTransition key={transitionKey}>
+        <Routes location={location}>
+          {/* Public landing page */}
+          <Route path="/" element={<LandingPage />} />
+
+          {/* Authentication pages */}
+          <Route element={<GuestRoute />}>
+            <Route element={<PublicLayout />}>
+              <Route
+                path="/login"
+                element={<LoginPage onLogin={login} />}
+              />
+
+              <Route
+                path="/register"
+                element={
+                  <RegisterPage onRegister={registerOwner} />
+                }
+              />
+            </Route>
+          </Route>
+
+          {/* Handle unknown public routes */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </PublicPageTransition>
+    </AnimatePresence>
+  );
+}
+
+// Keep public page transitions separate from the
+// protected business workspace.
+function AppRoutes() {
+  return (
     <Routes>
-      {/* Public landing page */}
-      <Route path="/" element={<LandingPage />} />
-
-      {/* Authentication pages */}
-      <Route element={<GuestRoute />}>
-        <Route element={<PublicLayout />}>
-          <Route
-            path="/login"
-            element={<LoginPage onLogin={login} />}
-          />
-
-          <Route
-            path="/register"
-            element={
-              <RegisterPage onRegister={registerOwner} />
-            }
-          />
-        </Route>
-      </Route>
-
       {/* Protected business workspace */}
       <Route element={<ProtectedRoute />}>
         <Route
@@ -276,24 +339,28 @@ function AppRoutes() {
             path="settings"
             element={<BusinessSettings />}
           />
+
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
 
-      {/* Handle unknown routes */}
-      <Route path="*" element={<NotFoundPage />} />
+      {/* Public pages and authentication */}
+      <Route path="*" element={<PublicRoutes />} />
     </Routes>
   );
 }
 
 export default function App() {
   return (
-    <TooltipProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-          <Toaster />
-        </BrowserRouter>
-      </AuthProvider>
-    </TooltipProvider>
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+            <Toaster />
+          </BrowserRouter>
+        </AuthProvider>
+      </TooltipProvider>
+    </MotionConfig>
   );
 }
