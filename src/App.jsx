@@ -2,13 +2,19 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
+  Outlet,
 } from "react-router-dom";
+
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
 
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { Toaster } from "./components/ui/Toast";
+import { Button } from "./components/ui/Button";
+import { LoadingScreen } from "./components/common/LoadingScreen";
 
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -24,57 +30,270 @@ import { CustomerDebtsTab } from "./tabs/CustomerDebtsTab";
 import { SupplierDebtsTab } from "./tabs/SupplierDebtsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 
+import { useState } from "react";
+
+// Display an error when the authenticated user cannot
+// access their business workspace.
+function WorkspaceAccessError({ message }) {
+  const { logout } = useAuth();
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogout() {
+    setLoading(true);
+    setError("");
+
+    try {
+      await logout();
+    } catch {
+      setError("Unable to sign out. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-background px-6">
+      <div className="w-full max-w-md rounded-card border border-border bg-card p-8 text-center shadow-card">
+        <h1 className="text-xl font-semibold">
+          Unable to access workspace
+        </h1>
+
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          {message}
+        </p>
+
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+
+        <Button
+          fullWidth
+          loading={loading}
+          loadingText="Signing out..."
+          onClick={handleLogout}
+          className="mt-6"
+        >
+          Sign out
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Prevent authenticated users from accessing login
+// and registration pages.
+function GuestRoute() {
+  const {
+    loading,
+    isAuthenticated,
+    hasWorkspaceAccess,
+    mustChangePassword,
+    error,
+  } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Outlet />;
+  }
+
+  if (hasWorkspaceAccess) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (mustChangePassword) {
+    return (
+      <WorkspaceAccessError
+        message="You must change your temporary password before accessing your workspace. Password setup is not available yet."
+      />
+    );
+  }
+
+  return (
+    <WorkspaceAccessError
+      message={
+        error ||
+        "Your account does not have access to a business workspace."
+      }
+    />
+  );
+}
+
+// Protect the business workspace from unauthenticated
+// users and accounts without valid business membership.
+function ProtectedRoute() {
+  const {
+    loading,
+    isAuthenticated,
+    hasWorkspaceAccess,
+    mustChangePassword,
+    error,
+  } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (mustChangePassword) {
+    return (
+      <WorkspaceAccessError
+        message="You must change your temporary password before accessing your workspace. Password setup is not available yet."
+      />
+    );
+  }
+
+  if (!hasWorkspaceAccess) {
+    return (
+      <WorkspaceAccessError
+        message={
+          error ||
+          "Your account does not have access to this workspace."
+        }
+      />
+    );
+  }
+
+  return <Outlet />;
+}
+
+// Connect the shared dashboard layout to the
+// authenticated user and business.
+function BusinessWorkspace() {
+  const {
+    user,
+    profile,
+    membership,
+    business,
+    role,
+    roleLabel,
+  } = useAuth();
+
+  const workspaceUser = {
+    id: user.uid,
+    uid: user.uid,
+    name:
+      profile?.fullName ||
+      membership?.name ||
+      user.displayName ||
+      "",
+    fullName:
+      profile?.fullName ||
+      membership?.name ||
+      "",
+    phoneNumber: profile?.phoneNumber || "",
+    role,
+    roleLabel,
+  };
+
+  return (
+    <DashboardLayout
+      user={workspaceUser}
+      businessName={business?.name || ""}
+    />
+  );
+}
+
+// Connect the settings page to the authenticated business.
+function BusinessSettings() {
+  const {
+    business,
+    userId,
+    isOwner,
+  } = useAuth();
+
+  return (
+    <SettingsTab
+      business={business}
+      currentUserId={userId}
+      canManage={isOwner}
+    />
+  );
+}
+
+// Define application routes within the authentication provider.
+function AppRoutes() {
+  const { login, registerOwner } = useAuth();
+
+  return (
+    <Routes>
+      {/* Public landing page */}
+      <Route path="/" element={<LandingPage />} />
+
+      {/* Authentication pages */}
+      <Route element={<GuestRoute />}>
+        <Route element={<PublicLayout />}>
+          <Route
+            path="/login"
+            element={<LoginPage onLogin={login} />}
+          />
+
+          <Route
+            path="/register"
+            element={
+              <RegisterPage onRegister={registerOwner} />
+            }
+          />
+        </Route>
+      </Route>
+
+      {/* Protected business workspace */}
+      <Route element={<ProtectedRoute />}>
+        <Route
+          path="/dashboard"
+          element={<BusinessWorkspace />}
+        >
+          <Route index element={<OverviewTab />} />
+
+          <Route path="sell" element={<SellTab />} />
+
+          <Route path="sales" element={<SalesTab />} />
+
+          <Route path="products" element={<ProductsTab />} />
+
+          <Route path="returns" element={<ReturnsTab />} />
+
+          <Route
+            path="customer-debts"
+            element={<CustomerDebtsTab />}
+          />
+
+          <Route
+            path="supplier-debts"
+            element={<SupplierDebtsTab />}
+          />
+
+          <Route
+            path="settings"
+            element={<BusinessSettings />}
+          />
+        </Route>
+      </Route>
+
+      {/* Handle unknown routes */}
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
     <TooltipProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public landing page */}
-          <Route path="/" element={<LandingPage />} />
-
-          {/* Authentication pages */}
-          <Route element={<PublicLayout />}>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-          </Route>
-
-          {/* Business workspace */}
-          <Route
-            path="/dashboard"
-            element={<DashboardLayout />}
-          >
-            <Route index element={<OverviewTab />} />
-
-            <Route path="sell" element={<SellTab />} />
-
-            <Route path="sales" element={<SalesTab />} />
-
-            <Route path="products" element={<ProductsTab />} />
-
-            <Route path="returns" element={<ReturnsTab />} />
-
-            <Route
-              path="customer-debts"
-              element={<CustomerDebtsTab />}
-            />
-
-            <Route
-              path="supplier-debts"
-              element={<SupplierDebtsTab />}
-            />
-
-            <Route
-              path="settings"
-              element={<SettingsTab />}
-            />
-          </Route>
-
-          {/* Handle unknown routes */}
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-
-        <Toaster />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+          <Toaster />
+        </BrowserRouter>
+      </AuthProvider>
     </TooltipProvider>
   );
 }
