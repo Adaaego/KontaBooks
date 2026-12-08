@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   Store,
   ArrowRight,
@@ -13,34 +14,23 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Label } from "../components/ui/Label";
 
+import {
+  normalizePhoneNumber,
+  validatePassword,
+} from "../lib/auth";
+
+import {
+  getAuthErrorMessage,
+} from "../services/authService";
+
 const initialForm = {
   fullName: "",
   businessName: "",
   phoneNumber: "",
+  registrationCode: "",
   password: "",
   confirmPassword: "",
 };
-
-// Normalize Ghanaian phone numbers to international format.
-function normalizePhoneNumber(value) {
-  let phone = String(value ?? "")
-    .trim()
-    .replace(/[\s()-]/g, "");
-
-  if (phone.startsWith("+233")) {
-    phone = phone.slice(4);
-  } else if (phone.startsWith("233")) {
-    phone = phone.slice(3);
-  } else if (phone.startsWith("0")) {
-    phone = phone.slice(1);
-  }
-
-  if (!/^[235]\d{8}$/.test(phone)) {
-    return null;
-  }
-
-  return `+233${phone}`;
-}
 
 function PasswordField({
   id,
@@ -118,9 +108,7 @@ function RegisterPage({ onRegister }) {
     },
   ];
 
-  const validPassword = passwordRequirements.every(
-    (requirement) => requirement.met
-  );
+  const validPassword = validatePassword(form.password);
 
   const passwordsMatch =
     form.confirmPassword.length > 0 &&
@@ -150,18 +138,26 @@ function RegisterPage({ onRegister }) {
       form.phoneNumber
     );
 
-    if (!fullName) {
-      setError("Enter your full name.");
+    const registrationCode =
+      form.registrationCode.trim();
+
+    if (!fullName || fullName.length > 120) {
+      setError("Enter a valid full name.");
       return;
     }
 
-    if (!businessName) {
-      setError("Enter your business name.");
+    if (!businessName || businessName.length > 150) {
+      setError("Enter a valid business name.");
       return;
     }
 
     if (!phoneNumber) {
-      setError("Enter a valid Ghanaian phone number.");
+      setError("Enter a valid Ghanaian mobile number.");
+      return;
+    }
+
+    if (!registrationCode || registrationCode.length > 256) {
+      setError("Enter a valid registration code.");
       return;
     }
 
@@ -175,7 +171,7 @@ function RegisterPage({ onRegister }) {
       return;
     }
 
-    if (!onRegister) {
+    if (typeof onRegister !== "function") {
       setError("Account registration is not connected yet.");
       return;
     }
@@ -188,32 +184,27 @@ function RegisterPage({ onRegister }) {
         fullName,
         businessName,
         phoneNumber,
+        registrationCode,
         password: form.password,
       });
 
+      setForm(initialForm);
+
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      const messages = {
-        "auth/email-already-in-use":
-          "Unable to create an account with this number. Try signing in or contact support.",
-
-        "auth/weak-password":
-          "Please choose a stronger password.",
-
-        "auth/network-request-failed":
-          "Unable to connect. Check your internet connection.",
-
-        "auth/too-many-requests":
-          "Too many attempts. Please try again later.",
-
-        "auth/operation-not-allowed":
-          "Account registration is currently unavailable.",
-      };
-
-      setError(
-        messages[err?.code] ||
-          "Unable to create your account. Please try again."
-      );
+      if (err?.code === "functions/permission-denied") {
+        setError(
+          "Invalid registration code. Please check your code and try again."
+        );
+      } else if (
+        err?.code === "functions/failed-precondition"
+      ) {
+        setError(
+          "Please sign out of your existing account before registering a new business."
+        );
+      } else {
+        setError(getAuthErrorMessage(err));
+      }
     } finally {
       submissionLock.current = false;
       setLoading(false);
@@ -255,7 +246,7 @@ function RegisterPage({ onRegister }) {
             size="lg"
             placeholder="Enter your full name"
             value={form.fullName}
-            maxLength={150}
+            maxLength={120}
             required
             disabled={loading}
             onChange={(event) =>
@@ -318,6 +309,39 @@ function RegisterPage({ onRegister }) {
           <p className="text-xs leading-relaxed text-muted-foreground">
             You will use this number to sign in to your
             account. No email address is required.
+          </p>
+        </div>
+
+        {/* Registration code restricts access during the pilot */}
+        <div className="space-y-2">
+          <Label htmlFor="register-code" required>
+            Registration code
+          </Label>
+
+          <Input
+            id="register-code"
+            name="registrationCode"
+            type="password"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            size="lg"
+            placeholder="Enter your registration code"
+            value={form.registrationCode}
+            maxLength={256}
+            required
+            disabled={loading}
+            onChange={(event) =>
+              updateField(
+                "registrationCode",
+                event.target.value
+              )
+            }
+          />
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            KontaBooks is currently available by invitation.
+            Enter the registration code provided to you.
           </p>
         </div>
 

@@ -25,17 +25,19 @@ export async function registerOwner({
   businessName,
   phoneNumber,
   password,
+  registrationCode,
 }) {
   const name = String(fullName ?? "").trim();
   const business = String(businessName ?? "").trim();
   const phone = normalizePhoneNumber(phoneNumber);
+  const code = String(registrationCode ?? "").trim();
 
-  if (!name) {
-    throw new Error("Full name is required.");
+  if (!name || name.length > 120) {
+    throw new Error("Enter a valid full name.");
   }
 
-  if (!business) {
-    throw new Error("Business name is required.");
+  if (!business || business.length > 150) {
+    throw new Error("Enter a valid business name.");
   }
 
   if (!phone) {
@@ -43,7 +45,13 @@ export async function registerOwner({
   }
 
   if (!validatePassword(password)) {
-    throw new Error("Password does not meet the security requirements.");
+    throw new Error(
+      "Password does not meet the security requirements."
+    );
+  }
+
+  if (!code || code.length > 256) {
+    throw new Error("Enter a valid registration code.");
   }
 
   const registerBusinessOwner = httpsCallable(
@@ -51,15 +59,16 @@ export async function registerOwner({
     "registerBusinessOwner"
   );
 
-  // The backend creates the authentication account,
-  // business workspace and owner membership.
+  // Create the account and workspace through the backend.
   await registerBusinessOwner({
     fullName: name,
     businessName: business,
     phoneNumber: phone,
     password,
+    registrationCode: code,
   });
 
+  // Sign in after successful registration.
   return login({
     phoneNumber: phone,
     password,
@@ -110,14 +119,12 @@ export async function logout() {
 // Subscribe to authentication state changes.
 export function subscribeToAuth(callback, onError) {
   if (typeof callback !== "function") {
-    throw new Error("An authentication callback is required.");
+    throw new Error(
+      "An authentication callback is required."
+    );
   }
 
-  return onAuthStateChanged(
-    auth,
-    callback,
-    onError
-  );
+  return onAuthStateChanged(auth, callback, onError);
 }
 
 // Return the currently authenticated Firebase user.
@@ -146,6 +153,9 @@ export async function reauthenticate(currentPassword) {
   );
 
   await reauthenticateWithCredential(user, credential);
+
+  // Refresh the authentication token after reauthentication.
+  await user.getIdToken(true);
 
   return user;
 }
@@ -215,11 +225,20 @@ export function getAuthErrorMessage(error) {
     "auth/requires-recent-login":
       "Please sign in again before completing this action.",
 
+    "auth/operation-not-allowed":
+      "Account authentication is currently unavailable.",
+
     "functions/already-exists":
-      "Unable to create an account with this mobile number.",
+      "An account already exists with this mobile number. Try signing in or contact support.",
 
     "functions/permission-denied":
       "You do not have permission to perform this action.",
+
+    "functions/invalid-argument":
+      "Some of the information provided is invalid. Please check your details.",
+
+    "functions/failed-precondition":
+      "This action cannot be completed in your current session.",
 
     "functions/unauthenticated":
       "Please sign in again.",
@@ -232,6 +251,9 @@ export function getAuthErrorMessage(error) {
 
     "functions/not-found":
       "This service is currently unavailable.",
+
+    "functions/deadline-exceeded":
+      "The request took too long. Please try again.",
 
     "functions/internal":
       "Something went wrong. Please try again.",
