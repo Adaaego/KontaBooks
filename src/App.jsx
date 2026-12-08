@@ -2,7 +2,6 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  Navigate,
 } from "react-router-dom";
 
 import { DashboardLayout } from "./layouts/DashboardLayout";
@@ -13,6 +12,8 @@ import { Toaster } from "./components/ui/Toast";
 
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 
 import { OverviewTab } from "./tabs/OverviewTab";
 import { ProductsTab } from "./tabs/ProductsTab";
@@ -28,17 +29,13 @@ export default function App() {
     <TooltipProvider>
       <BrowserRouter>
         <Routes>
+          {/* Public landing page */}
           <Route path="/" element={<LandingPage />} />
 
-          {/* Public authentication pages */}
+          {/* Authentication pages */}
           <Route element={<PublicLayout />}>
             <Route path="/login" element={<LoginPage />} />
-
-            {/* Temporary route until registration is implemented */}
-            <Route
-              path="/register"
-              element={<Navigate to="/login" replace />}
-            />
+            <Route path="/register" element={<RegisterPage />} />
           </Route>
 
           {/* Business workspace */}
@@ -72,10 +69,8 @@ export default function App() {
             />
           </Route>
 
-          <Route
-            path="*"
-            element={<Navigate to="/" replace />}
-          />
+          {/* Handle unknown routes */}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
 
         <Toaster />
