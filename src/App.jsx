@@ -16,6 +16,7 @@ import { ProductsTab } from "./tabs/ProductsTab";
 import { SellTab } from "./tabs/SellTab";
 import { SalesTab } from "./tabs/SalesTab";
 import { ReturnsTab } from "./tabs/ReturnsTab";
+import { CustomerDebtsTab } from "./tabs/CustomerDebtsTab";
 
 const implementedPages = {
   overview: OverviewTab,
@@ -23,6 +24,7 @@ const implementedPages = {
   sell: SellTab,
   sales: SalesTab,
   returns: ReturnsTab,
+  "customer-debts": CustomerDebtsTab,
 };
 
 // Temporary placeholder for modules under development.
