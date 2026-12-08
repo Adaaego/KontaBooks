@@ -117,7 +117,7 @@ function LoginPage({ onLogin }) {
   }
 
   return (
-    <div className="animate-page-enter">
+    <div>
       {/* Page heading */}
       <div className="mb-8">
         <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary-light text-primary">
