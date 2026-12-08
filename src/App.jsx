@@ -15,12 +15,14 @@ import { OverviewTab } from "./tabs/OverviewTab";
 import { ProductsTab } from "./tabs/ProductsTab";
 import { SellTab } from "./tabs/SellTab";
 import { SalesTab } from "./tabs/SalesTab";
+import { ReturnsTab } from "./tabs/ReturnsTab";
 
 const implementedPages = {
   overview: OverviewTab,
   products: ProductsTab,
   sell: SellTab,
   sales: SalesTab,
+  returns: ReturnsTab,
 };
 
 // Temporary placeholder for modules under development.
