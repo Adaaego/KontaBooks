@@ -1,16 +1,32 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+
+import {
+  LayoutGroup,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+
 import { Menu } from "lucide-react";
+
 import { cn } from "../../lib/util";
+
+import {
+  sidebarIndicatorTransition,
+  interactions,
+} from "../../lib/motion";
+
 import {
   mobileNavigationItems,
   getNavigationItem,
 } from "../../config/navigation";
+
 import {
   Sheet,
   SheetContent,
   SheetTitle,
 } from "../ui/Sheet";
+
 import { Sidebar } from "./Sidebar";
 
 // Shorter labels for compact mobile navigation.
@@ -21,6 +37,29 @@ const mobileLabels = {
   products: "Products",
 };
 
+// Shared animated background for active navigation items.
+function MobileActiveIndicator() {
+  const prefersReducedMotion = useReducedMotion();
+
+  return (
+    <motion.span
+      aria-hidden="true"
+      layoutId={
+        prefersReducedMotion
+          ? undefined
+          : "mobile-active-indicator"
+      }
+      initial={false}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0 }
+          : sidebarIndicatorTransition
+      }
+      className="pointer-events-none absolute inset-0 rounded-control bg-primary-light"
+    />
+  );
+}
+
 // Provide quick access to frequently used pages on mobile.
 function MobileNavigation({
   className,
@@ -29,22 +68,26 @@ function MobileNavigation({
   onOpenChange,
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
+
   const { pathname } = useLocation();
+  const layoutGroupId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   const isOpen = open ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
 
   const activeItem = getNavigationItem(pathname);
 
-  const isMoreActive =
+  const isMoreActive = Boolean(
     activeItem &&
-    !mobileNavigationItems.some(
-      (item) => item.id === activeItem.id
-    );
+      !mobileNavigationItems.some(
+        (item) => item.id === activeItem.id
+      )
+  );
 
   // Maintain consistent styling across mobile navigation items.
   const itemStyles = cn(
-    "relative flex min-w-0 flex-1 flex-col",
+    "relative isolate flex min-w-0 flex-1 flex-col",
     "items-center justify-center gap-1",
     "rounded-control px-1 py-2",
     "text-[11px] font-medium",
@@ -53,7 +96,7 @@ function MobileNavigation({
 
   return (
     <>
-      {/* Fixed bottom navigation for mobile devices. */}
+      {/* Fixed bottom navigation for mobile devices */}
       <nav
         aria-label="Mobile navigation"
         className={cn(
@@ -64,63 +107,90 @@ function MobileNavigation({
           className
         )}
       >
-        <div className="mx-auto flex max-w-lg items-stretch gap-1">
-          {mobileNavigationItems.map((item) => {
-            const Icon = item.icon;
+        <LayoutGroup id={layoutGroupId}>
+          <div className="mx-auto flex max-w-lg items-stretch gap-1">
+            {mobileNavigationItems.map((item) => {
+              const Icon = item.icon;
 
-            return (
-              <NavLink
-                key={item.id}
-                to={item.path}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    itemStyles,
-                    isActive
-                      ? "bg-primary-light text-primary"
-                      : "text-muted-foreground hover:bg-muted"
-                  )
-                }
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="size-5 shrink-0"
-                  strokeWidth={1.8}
-                />
+              return (
+                <NavLink
+                  key={item.id}
+                  to={item.path}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      itemStyles,
+                      isActive
+                        ? "text-primary"
+                        : "text-muted-foreground hover:bg-muted"
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && <MobileActiveIndicator />}
 
-                <span className="truncate">
-                  {mobileLabels[item.id] ?? item.label}
-                </span>
-              </NavLink>
-            );
-          })}
+                      <motion.span
+                        className="relative z-10 flex items-center justify-center"
+                        whileTap={
+                          prefersReducedMotion
+                            ? undefined
+                            : interactions.iconButton.whileTap
+                        }
+                        transition={interactions.iconButton.transition}
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className="size-5 shrink-0"
+                          strokeWidth={1.8}
+                        />
+                      </motion.span>
 
-          {/* Access the remaining application pages. */}
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="More navigation options"
-            aria-haspopup="dialog"
-            aria-expanded={isOpen}
-            className={cn(
-              itemStyles,
-              isMoreActive || isOpen
-                ? "bg-primary-light text-primary"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            <Menu
-              aria-hidden="true"
-              className="size-5"
-              strokeWidth={1.8}
-            />
+                      <span className="relative z-10 truncate">
+                        {mobileLabels[item.id] ?? item.label}
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
 
-            <span>More</span>
-          </button>
-        </div>
+            {/* Access the remaining application pages */}
+            <motion.button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label="More navigation options"
+              aria-haspopup="dialog"
+              aria-expanded={isOpen}
+              whileTap={
+                prefersReducedMotion
+                  ? undefined
+                  : interactions.iconButton.whileTap
+              }
+              transition={interactions.iconButton.transition}
+              className={cn(
+                itemStyles,
+                isMoreActive || isOpen
+                  ? "text-primary"
+                  : "text-muted-foreground hover:bg-muted",
+                isOpen && !isMoreActive && "bg-primary-light"
+              )}
+            >
+              {isMoreActive && <MobileActiveIndicator />}
+
+              <Menu
+                aria-hidden="true"
+                className="relative z-10 size-5"
+                strokeWidth={1.8}
+              />
+
+              <span className="relative z-10">More</span>
+            </motion.button>
+          </div>
+        </LayoutGroup>
       </nav>
 
-      {/* Reuse the desktop sidebar inside a mobile navigation drawer. */}
+      {/* Reuse the sidebar inside a mobile navigation drawer */}
       <Sheet open={isOpen} onOpenChange={setOpen}>
         <SheetContent
           side="left"
