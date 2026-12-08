@@ -9,6 +9,8 @@ import { DashboardLayout } from "./layouts/DashboardLayout";
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { Toaster } from "./components/ui/Toast";
 
+import { LandingPage } from "./pages/LandingPage";
+
 import { OverviewTab } from "./tabs/OverviewTab";
 import { ProductsTab } from "./tabs/ProductsTab";
 import { SellTab } from "./tabs/SellTab";
@@ -23,8 +25,16 @@ export default function App() {
     <TooltipProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+
+          {/* Temporary routes until authentication is implemented */}
           <Route
-            path="/"
+            path="/login"
+            element={<Navigate to="/dashboard" replace />}
+          />
+
+          <Route
+            path="/register"
             element={<Navigate to="/dashboard" replace />}
           />
 
@@ -34,25 +44,13 @@ export default function App() {
           >
             <Route index element={<OverviewTab />} />
 
-            <Route
-              path="sell"
-              element={<SellTab />}
-            />
+            <Route path="sell" element={<SellTab />} />
 
-            <Route
-              path="sales"
-              element={<SalesTab />}
-            />
+            <Route path="sales" element={<SalesTab />} />
 
-            <Route
-              path="products"
-              element={<ProductsTab />}
-            />
+            <Route path="products" element={<ProductsTab />} />
 
-            <Route
-              path="returns"
-              element={<ReturnsTab />}
-            />
+            <Route path="returns" element={<ReturnsTab />} />
 
             <Route
               path="customer-debts"
@@ -72,7 +70,7 @@ export default function App() {
 
           <Route
             path="*"
-            element={<Navigate to="/dashboard" replace />}
+            element={<Navigate to="/" replace />}
           />
         </Routes>
 
