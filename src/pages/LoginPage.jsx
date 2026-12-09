@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  LockKeyhole,
   Info,
 } from "lucide-react";
 
@@ -120,9 +119,11 @@ function LoginPage({ onLogin }) {
     <div>
       {/* Page heading */}
       <div className="mb-8">
-        <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary-light text-primary">
-          <LockKeyhole className="size-6" />
-        </div>
+        <img
+          src={`${import.meta.env.BASE_URL}logo-icon-colored.png`}
+          alt="KontaBooks"
+          className="mb-5 h-12 w-auto object-contain"
+        />
 
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Welcome back
