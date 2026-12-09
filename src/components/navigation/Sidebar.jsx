@@ -60,9 +60,11 @@ function Sidebar({
           onClick={onNavigate}
           className="flex min-w-0 flex-1 items-center gap-3"
         >
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Store className="size-5" strokeWidth={1.8} />
-          </div>
+          <img
+            src="/logo-icon-colored.png"
+            alt=""
+            className="h-9 w-auto shrink-0 object-contain"
+          />
 
           <div className="min-w-0">
             <span className="block text-lg font-bold tracking-tight text-foreground">
