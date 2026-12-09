@@ -8,7 +8,6 @@ import {
   reducedMotionRevealVariants,
 } from "../lib/motion";
 import {
-  Store,
   ArrowRight,
   Package,
   LayoutDashboard,
@@ -117,9 +116,11 @@ const metrics = [
 function Brand() {
   return (
     <Link to="/" className="inline-flex items-center gap-2.5">
-      <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-white">
-        <Store className="size-4" />
-      </div>
+      <img
+          src="/logo-icon-colored.png"
+          alt=""
+          className="size-8 shrink-0 object-contain"
+        />
 
       <span className="text-lg font-semibold tracking-tight">
         KontaBooks
@@ -165,9 +166,11 @@ function DashboardPreview() {
           {/* Sidebar */}
           <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-white px-3 py-5 lg:flex">
             <div className="mb-6 flex items-center gap-2.5 px-3">
-              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-white">
-                <Store className="size-3.5" />
-              </div>
+              <img
+          src="/logo-icon-colored.png"
+          alt=""
+          className="size-7 shrink-0 object-contain"
+        />
 
               <span className="text-sm font-semibold tracking-tight">
                 Demo Shop
