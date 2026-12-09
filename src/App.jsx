@@ -22,6 +22,8 @@ import {
 } from "./lib/motion";
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { getNavigationItem } from "./config/navigation";
+import { PERMISSIONS } from "./config/permissions";
 
 import {
   subscribeToBusinessSettings,
@@ -183,6 +185,32 @@ function ProtectedRoute({ passwordSetupRequired }) {
   }
 
   return <Outlet />;
+}
+
+// Enforce page permissions after the workspace session has been validated.
+function PermissionRoute() {
+  const { pathname } = useLocation();
+  const { hasWorkspaceAccess, hasAnyPermission, hasPermission } = useAuth();
+
+  // React Router matches these routes case-insensitively.
+  const item = getNavigationItem(pathname.toLowerCase());
+
+  if (
+    hasWorkspaceAccess &&
+    item?.permissions?.length > 0 &&
+    hasAnyPermission(item.permissions)
+  ) {
+    return <Outlet />;
+  }
+
+  // Avoid a redirect loop if dashboard access is ever removed.
+  if (hasPermission(PERMISSIONS.VIEW_DASHBOARD) && item?.id !== "overview") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return (
+    <WorkspaceAccessError message="You do not have permission to access this page." />
+  );
 }
 
 // Restrict password setup to authenticated accounts that require it.
@@ -597,30 +625,32 @@ function AppRoutes() {
           path="/dashboard"
           element={<BusinessWorkspace />}
         >
-          <Route index element={<OverviewTab />} />
+          <Route element={<PermissionRoute />}>
+            <Route index element={<OverviewTab />} />
 
-          <Route path="sell" element={<SellTab />} />
+            <Route path="sell" element={<SellTab />} />
 
-          <Route path="sales" element={<SalesTab />} />
+            <Route path="sales" element={<SalesTab />} />
 
-          <Route path="products" element={<ProductsTab />} />
+            <Route path="products" element={<ProductsTab />} />
 
-          <Route path="returns" element={<ReturnsTab />} />
+            <Route path="returns" element={<ReturnsTab />} />
 
-          <Route
-            path="customer-debts"
-            element={<CustomerDebtsTab />}
-          />
+            <Route
+              path="customer-debts"
+              element={<CustomerDebtsTab />}
+            />
 
-          <Route
-            path="supplier-debts"
-            element={<SupplierDebtsTab />}
-          />
+            <Route
+              path="supplier-debts"
+              element={<SupplierDebtsTab />}
+            />
 
-          <Route
-            path="settings"
-            element={<BusinessSettings />}
-          />
+            <Route
+              path="settings"
+              element={<BusinessSettings />}
+            />
+          </Route>
 
           <Route path="*" element={<NotFoundPage />} />
         </Route>
