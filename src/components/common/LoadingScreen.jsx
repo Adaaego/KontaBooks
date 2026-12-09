@@ -1,4 +1,4 @@
-import { Store, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { cn } from "../../lib/util";
 
 // Display a consistent loading screen during application initialization.
@@ -23,13 +23,11 @@ function LoadingScreen({
     >
       <div className="flex max-w-sm animate-fade-in flex-col items-center text-center">
         {/* Application branding */}
-        <div className="mb-6 flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-card">
-          <Store
-            aria-hidden="true"
-            className="size-8"
-            strokeWidth={1.8}
-          />
-        </div>
+        <img
+          src="/logo-icon-colored.png"
+          alt=""
+          className="mb-6 w-18 h-auto object-contain"
+        />
 
         {/* Loading indicator */}
         <LoaderCircle
