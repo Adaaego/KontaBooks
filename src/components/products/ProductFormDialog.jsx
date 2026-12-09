@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Package, Plus, Pencil } from "lucide-react";
 
+import { useAuth } from "../../context/AuthContext";
+import { PERMISSIONS } from "../../config/permissions";
+
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Label } from "../ui/Label";
@@ -15,14 +18,14 @@ import {
 } from "../ui/Dialog";
 
 // Initialize form values for new and existing products.
-function getInitialValues(product) {
+function getInitialValues(product, showCosts) {
   return {
     name: product?.name ?? "",
     brand: product?.brand ?? "",
     category: product?.category ?? "",
     sku: product?.sku ?? "",
     barcode: product?.barcode ?? "",
-    costPrice: product?.costPrice ?? "",
+    costPrice: showCosts ? product?.costPrice ?? "" : "",
     sellingPrice: product?.sellingPrice ?? "",
     stockQuantity: product?.stockQuantity ?? "0",
     lowStockThreshold: product?.lowStockThreshold ?? "5",
@@ -39,12 +42,14 @@ function ProductForm({
   product,
   onSubmit,
   onCancel,
+  showCosts,
+  showProfit,
   loading = false,
 }) {
   const isEditing = Boolean(product);
 
   const [values, setValues] = useState(
-    () => getInitialValues(product)
+    () => getInitialValues(product, showCosts)
   );
 
   const [submitting, setSubmitting] = useState(false);
@@ -55,20 +60,20 @@ function ProductForm({
   const costPrice = Number(values.costPrice);
   const sellingPrice = Number(values.sellingPrice);
 
-  const hasPricing =
-    values.costPrice !== "" &&
-    values.sellingPrice !== "" &&
-    Number.isFinite(costPrice) &&
+  const hasSellingPrice =
+    String(values.sellingPrice).trim() !== "" &&
     Number.isFinite(sellingPrice) &&
-    costPrice >= 0 &&
-    sellingPrice > 0;
+    Math.round(sellingPrice * 100) >= 1;
 
-  const unitProfit = sellingPrice - costPrice;
+  const hasCostPrice =
+    showCosts &&
+    String(values.costPrice).trim() !== "" &&
+    Number.isFinite(costPrice) &&
+    costPrice >= 0;
 
-  const profitMargin =
-    sellingPrice > 0
-      ? (unitProfit / sellingPrice) * 100
-      : 0;
+  const hasPricing = showProfit && hasCostPrice && hasSellingPrice;
+  const unitProfit = hasPricing ? sellingPrice - costPrice : 0;
+  const profitMargin = hasPricing ? (unitProfit / sellingPrice) * 100 : 0;
 
   function updateField(field, value) {
     setValues((previous) => ({
@@ -90,8 +95,8 @@ function ProductForm({
       return;
     }
 
-    if (!hasPricing) {
-      setError("Enter valid cost and selling prices.");
+    if (!hasSellingPrice || (showCosts && !hasCostPrice)) {
+      setError(showCosts ? "Enter valid cost and selling prices." : "Enter a valid selling price.");
       return;
     }
 
@@ -125,7 +130,7 @@ function ProductForm({
       category: values.category.trim(),
       sku: values.sku.trim(),
       barcode: values.barcode.trim(),
-      costPrice: Math.round(costPrice * 100) / 100,
+      ...(showCosts ? { costPrice: Math.round(costPrice * 100) / 100 } : {}),
       sellingPrice: Math.round(sellingPrice * 100) / 100,
       lowStockThreshold,
     };
@@ -237,29 +242,32 @@ function ProductForm({
             Pricing
           </h3>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="product-cost" required>
-                Cost price (GH₵)
-              </Label>
+          <div className={`grid gap-4 ${showCosts ? "sm:grid-cols-2" : ""}`}>
+            {showCosts && (
+              <div className="space-y-1.5">
+                <Label htmlFor="product-cost" required>
+                  Cost price (GH₵)
+                </Label>
 
-              <Input
-                id="product-cost"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.costPrice}
-                placeholder="0.00"
-                required
-                onChange={(event) =>
-                  updateField("costPrice", event.target.value)
-                }
-              />
+                <Input
+                  id="product-cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={values.costPrice}
+                  placeholder="0.00"
+                  required
+                  onChange={(event) =>
+                    updateField("costPrice", event.target.value)
+                  }
+                />
 
-              <p className="text-xs text-muted-foreground">
-                Purchase cost per unit.
-              </p>
-            </div>
+                <p className="text-xs text-muted-foreground">
+                  Purchase cost per unit.
+                </p>
+              </div>
+
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="product-price" required>
@@ -449,9 +457,14 @@ function ProductFormDialog({
   open,
   onOpenChange,
   product = null,
+  showCosts: allowCosts = true,
   onSubmit,
   loading = false,
 }) {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.MANAGE_PRODUCTS);
+  const showCosts = allowCosts && hasPermission(PERMISSIONS.VIEW_COSTS);
+  const showProfit = showCosts && hasPermission(PERMISSIONS.VIEW_PROFIT);
   const [saving, setSaving] = useState(false);
   const isEditing = Boolean(product);
   const isBusy = loading || saving;
@@ -463,14 +476,19 @@ function ProductFormDialog({
   }
 
   async function handleSubmit(payload) {
+    if (!canManage) throw new Error("You do not have permission to manage products.");
+    const permittedPayload = { ...payload };
+    if (!showCosts) delete permittedPayload.costPrice;
     setSaving(true);
 
     try {
-      await onSubmit(payload, product?.id);
+      await onSubmit(permittedPayload, product?.id);
     } finally {
       setSaving(false);
     }
   }
+
+  if (!canManage) return null;
 
   return (
     <Dialog
@@ -496,8 +514,10 @@ function ProductFormDialog({
 
         {open && (
           <ProductForm
-            key={product?.id ?? "new-product"}
+            key={`${product?.id ?? "new-product"}:${showCosts}:${showProfit}`}
             product={product}
+            showCosts={showCosts}
+            showProfit={showProfit}
             loading={isBusy}
             onSubmit={onSubmit ? handleSubmit : undefined}
             onCancel={() => onOpenChange?.(false)}
