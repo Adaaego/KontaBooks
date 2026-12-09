@@ -638,3 +638,24 @@ exports.updateReceiptSettings = onCall(
     }
   }
 );
+
+// Initialize staff management Cloud Functions.
+const { createStaffFunctions } = require("./staff");
+
+const staffFunctions = createStaffFunctions({
+  auth,
+  db,
+  requireBusinessOwner,
+  normalizePhoneNumber,
+  phoneToAuthEmail,
+  validateText,
+});
+
+exports.createStaffAccount =
+  staffFunctions.createStaffAccount;
+
+exports.resetStaffPassword =
+  staffFunctions.resetStaffPassword;
+
+exports.updateMemberStatus =
+  staffFunctions.updateMemberStatus;
