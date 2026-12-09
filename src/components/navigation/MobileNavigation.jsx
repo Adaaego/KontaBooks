@@ -10,6 +10,7 @@ import {
 import { Menu } from "lucide-react";
 
 import { cn } from "../../lib/util";
+import { useAuth } from "../../context/AuthContext";
 
 import {
   sidebarIndicatorTransition,
@@ -17,7 +18,8 @@ import {
 } from "../../lib/motion";
 
 import {
-  mobileNavigationItems,
+  getAccessibleMobileNavigationItems,
+  getAccessibleNavigationItems,
   getNavigationItem,
 } from "../../config/navigation";
 
@@ -60,7 +62,7 @@ function MobileActiveIndicator() {
   );
 }
 
-// Provide quick access to frequently used pages on mobile.
+// Provide quick access to authorized pages on mobile.
 function MobileNavigation({
   className,
   businessName,
@@ -69,6 +71,7 @@ function MobileNavigation({
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
 
+  const { role, hasWorkspaceAccess } = useAuth();
   const { pathname } = useLocation();
   const layoutGroupId = useId();
   const prefersReducedMotion = useReducedMotion();
@@ -76,11 +79,25 @@ function MobileNavigation({
   const isOpen = open ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
 
+  // Resolve navigation items permitted by the active business role.
+  const accessibleMobileItems = hasWorkspaceAccess
+    ? getAccessibleMobileNavigationItems(role)
+    : [];
+
+  const accessibleItems = hasWorkspaceAccess
+    ? getAccessibleNavigationItems(role)
+    : [];
+
   const activeItem = getNavigationItem(pathname);
 
+  // Highlight More only when an authorized page outside
+  // the bottom navigation is active.
   const isMoreActive = Boolean(
     activeItem &&
-      !mobileNavigationItems.some(
+      accessibleItems.some(
+        (item) => item.id === activeItem.id
+      ) &&
+      !accessibleMobileItems.some(
         (item) => item.id === activeItem.id
       )
   );
@@ -93,6 +110,9 @@ function MobileNavigation({
     "text-[11px] font-medium",
     "transition-colors duration-200 ease-smooth"
   );
+
+  // Do not render workspace navigation for restricted accounts.
+  if (!hasWorkspaceAccess) return null;
 
   return (
     <>
@@ -109,7 +129,7 @@ function MobileNavigation({
       >
         <LayoutGroup id={layoutGroupId}>
           <div className="mx-auto flex max-w-lg items-stretch gap-1">
-            {mobileNavigationItems.map((item) => {
+            {accessibleMobileItems.map((item) => {
               const Icon = item.icon;
 
               return (
@@ -155,7 +175,7 @@ function MobileNavigation({
               );
             })}
 
-            {/* Access the remaining application pages */}
+            {/* Access the remaining authorized application pages */}
             <motion.button
               type="button"
               onClick={() => setOpen(true)}
@@ -190,7 +210,7 @@ function MobileNavigation({
         </LayoutGroup>
       </nav>
 
-      {/* Reuse the sidebar inside a mobile navigation drawer */}
+      {/* Reuse the permission-aware sidebar inside the drawer */}
       <Sheet open={isOpen} onOpenChange={setOpen}>
         <SheetContent
           side="left"
