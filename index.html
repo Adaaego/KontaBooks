@@ -2,12 +2,86 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>kontabooks</title>
+
+    <link
+      rel="icon"
+      type="image/png"
+      href="/logo-icon-colored.png"
+    />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <meta name="theme-color" content="#047857" />
+
+    <title>KontaBooks</title>
+
+    <style>
+      body {
+        margin: 0;
+        background: #f8fafc;
+      }
+
+      .app-loader {
+        display: flex;
+        min-height: 100dvh;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .app-loader-logo {
+        width: 72px;
+        height: auto;
+        object-fit: contain;
+      }
+
+      .app-loader-spinner {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #e2e8f0;
+        border-top-color: #047857;
+        border-radius: 50%;
+        animation: app-spin 0.8s linear infinite;
+      }
+
+      @keyframes app-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-loader-spinner {
+          animation: none;
+        }
+      }
+    </style>
   </head>
+
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        class="app-loader"
+        role="status"
+        aria-label="Loading KontaBooks"
+      >
+        <img
+          src="/logo-icon-colored.png"
+          alt="KontaBooks"
+          class="app-loader-logo"
+        />
+
+        <div
+          class="app-loader-spinner"
+          aria-hidden="true"
+        ></div>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
