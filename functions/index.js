@@ -74,6 +74,147 @@ function validateRegistrationCode(value) {
   );
 }
 
+// Validate and sanitize editable text fields.
+function validateText(
+  value,
+  label,
+  maxLength,
+  required = false
+) {
+  if (typeof value !== "string") {
+    throw new HttpsError(
+      "invalid-argument",
+      `${label} must be a valid text value.`
+    );
+  }
+
+  const cleaned = value.trim();
+
+  if (required && !cleaned) {
+    throw new HttpsError(
+      "invalid-argument",
+      `${label} is required.`
+    );
+  }
+
+  if (cleaned.length > maxLength) {
+    throw new HttpsError(
+      "invalid-argument",
+      `${label} cannot exceed ${maxLength} characters.`
+    );
+  }
+
+  return cleaned;
+}
+
+// Verify that the authenticated user is an active business owner.
+// Use the same transaction for authorization and subsequent writes.
+async function requireBusinessOwner(request, transaction) {
+  const userId = request.auth?.uid;
+
+  if (!userId) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Please sign in to continue."
+    );
+  }
+
+  const userRef = db.collection("users").doc(userId);
+  const userSnapshot = await transaction.get(userRef);
+
+  if (!userSnapshot.exists) {
+    throw new HttpsError(
+      "permission-denied",
+      "User profile not found."
+    );
+  }
+
+  const profile = userSnapshot.data();
+
+  if (
+    profile.status !== "active" ||
+    typeof profile.businessId !== "string" ||
+    !profile.businessId ||
+    profile.businessId.includes("/")
+  ) {
+    throw new HttpsError(
+      "permission-denied",
+      "Your account does not have an active business workspace."
+    );
+  }
+
+  if (profile.mustChangePassword === true) {
+    throw new HttpsError(
+      "failed-precondition",
+      "You must change your password before continuing."
+    );
+  }
+
+  const businessId = profile.businessId;
+
+  const businessRef = db
+    .collection("businesses")
+    .doc(businessId);
+
+  const membershipRef = businessRef
+    .collection("members")
+    .doc(userId);
+
+  const [businessSnapshot, membershipSnapshot] =
+    await Promise.all([
+      transaction.get(businessRef),
+      transaction.get(membershipRef),
+    ]);
+
+  if (!businessSnapshot.exists) {
+    throw new HttpsError(
+      "not-found",
+      "Business record not found."
+    );
+  }
+
+  if (!membershipSnapshot.exists) {
+    throw new HttpsError(
+      "permission-denied",
+      "Business membership not found."
+    );
+  }
+
+  const business = businessSnapshot.data();
+  const membership = membershipSnapshot.data();
+
+  if (
+    business.status !== "active" ||
+    membership.status !== "active" ||
+    membership.role !== "owner" ||
+    membership.userId !== userId ||
+    business.ownerId !== userId
+  ) {
+    throw new HttpsError(
+      "permission-denied",
+      "Only an active business owner can perform this action."
+    );
+  }
+
+  if (membership.mustChangePassword === true) {
+    throw new HttpsError(
+      "failed-precondition",
+      "You must change your password before continuing."
+    );
+  }
+
+  return {
+    userId,
+    businessId,
+    businessRef,
+    membershipRef,
+    userRef,
+    profile,
+    business,
+    membership,
+  };
+}
+
 // Register a business owner and initialize their workspace.
 exports.registerBusinessOwner = onCall(
   {
@@ -272,6 +413,103 @@ exports.registerBusinessOwner = onCall(
       throw new HttpsError(
         "internal",
         "Unable to complete registration. Please try again."
+      );
+    }
+  }
+);
+
+// Update the authenticated owner's business profile.
+exports.updateBusinessProfile = onCall(
+  {
+    region: "us-central1",
+    maxInstances: 5,
+  },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Please sign in to continue."
+      );
+    }
+
+    const data = request.data ?? {};
+
+    // Validate only the fields that owners are allowed to edit.
+    const name = validateText(
+      data.name,
+      "Business name",
+      150,
+      true
+    );
+
+    const phone = validateText(
+      data.phone ?? "",
+      "Business phone number",
+      30
+    );
+
+    const email = validateText(
+      data.email ?? "",
+      "Business email address",
+      254
+    );
+
+    const address = validateText(
+      data.address ?? "",
+      "Business address",
+      500
+    );
+
+    if (
+      email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Enter a valid business email address."
+      );
+    }
+
+    try {
+      return await db.runTransaction(async (transaction) => {
+        const {
+          userId,
+          businessId,
+          businessRef,
+        } = await requireBusinessOwner(
+          request,
+          transaction
+        );
+
+        // Update only approved business profile fields.
+        // Authentication details and ownership remain unchanged.
+        transaction.update(businessRef, {
+          name,
+          phone,
+          email,
+          address,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: userId,
+        });
+
+        return {
+          success: true,
+          businessId,
+        };
+      });
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error("Business profile update failed", {
+        userId: request.auth.uid,
+        code: error.code,
+      });
+
+      throw new HttpsError(
+        "internal",
+        "Unable to update your business profile. Please try again."
       );
     }
   }
