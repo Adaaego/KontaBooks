@@ -11,6 +11,9 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { useAuth } from "../context/AuthContext";
+import { PERMISSIONS } from "../config/permissions";
+
 import { PageHeader } from "../components/common/PageHeader";
 import { StatCard } from "../components/common/StatCard";
 import { SearchBar } from "../components/common/SearchBar";
@@ -139,14 +142,21 @@ function StockStatus({ product }) {
 function ProductsTab({
   products,
   loading = false,
-  canManage = true,
-  showCosts = true,
+  canManage: allowManagement = true,
+  showCosts: allowCosts = true,
   onCreateProduct,
   onUpdateProduct,
   onAdjustStock,
   onArchiveProduct,
   onRestoreProduct,
 }) {
+  const { hasPermission } = useAuth();
+  const canView = hasPermission(PERMISSIONS.VIEW_PRODUCTS);
+  const canManage = canView && allowManagement && hasPermission(PERMISSIONS.MANAGE_PRODUCTS);
+  const canAdjustStock = canView && allowManagement && hasPermission(PERMISSIONS.ADJUST_STOCK);
+  const showCosts = canView && allowCosts && hasPermission(PERMISSIONS.VIEW_COSTS);
+  const hasActions = canManage || canAdjustStock;
+
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
@@ -163,8 +173,13 @@ function ProductsTab({
   const [confirmAction, setConfirmAction] = useState("archive");
 
   const productList = useMemo(
-    () => products ?? [],
-    [products]
+    () => !canView ? [] : (products ?? []).map((product) => {
+      if (showCosts) return product;
+      const visibleProduct = { ...product };
+      delete visibleProduct.costPrice;
+      return visibleProduct;
+    }),
+    [products, canView, showCosts]
   );
 
   const hasProductData = Array.isArray(products);
@@ -177,7 +192,7 @@ function ProductsTab({
       (product) => !isArchived(product)
     );
 
-    const hasCompleteValuation = activeProducts.every(
+    const hasCompleteValuation = showCosts && activeProducts.every(
       (product) =>
         product.costPrice != null &&
         product.stockQuantity != null &&
@@ -208,7 +223,7 @@ function ProductsTab({
           )
         : null,
     };
-  }, [productList, hasProductData]);
+  }, [productList, hasProductData, showCosts]);
 
   // Derive available categories from the product catalogue.
   const categoryOptions = useMemo(() => {
@@ -291,7 +306,7 @@ function ProductsTab({
     statusFilter !== "active";
 
   const columnCount =
-    6 + (showCosts ? 1 : 0) + (canManage ? 1 : 0);
+    6 + (showCosts ? 1 : 0) + (hasActions ? 1 : 0);
 
   function resetFilters() {
     setSearch("");
@@ -301,21 +316,25 @@ function ProductsTab({
   }
 
   function handleAddProduct() {
+    if (!canManage) return;
     setSelectedProduct(null);
     setProductDialogOpen(true);
   }
 
   function handleEditProduct(product) {
+    if (!canManage) return;
     setSelectedProduct(product);
     setProductDialogOpen(true);
   }
 
   function handleStockAdjustment(product) {
+    if (!canAdjustStock) return;
     setSelectedProduct(product);
     setStockDialogOpen(true);
   }
 
   function handleConfirmAction(product, action) {
+    if (!canManage) return;
     setSelectedProduct(product);
     setConfirmAction(action);
     setConfirmOpen(true);
@@ -323,6 +342,12 @@ function ProductsTab({
 
   // Delegate product persistence to the application service.
   async function handleSaveProduct(payload, productId) {
+    if (!canManage) throw new Error("You do not have permission to perform this action.");
+    if (!showCosts) {
+      // Never submit a cost change from a cost-restricted form.
+      payload = { ...payload };
+      delete payload.costPrice;
+    }
     if (productId) {
       if (!onUpdateProduct) {
         throw new Error("Product storage is not connected yet.");
@@ -341,6 +366,7 @@ function ProductsTab({
   }
 
   async function handleSaveAdjustment(payload) {
+    if (!canAdjustStock) throw new Error("You do not have permission to perform this action.");
     if (!onAdjustStock) {
       throw new Error("Inventory storage is not connected yet.");
     }
@@ -350,6 +376,7 @@ function ProductsTab({
   }
 
   async function handleArchiveOrRestore() {
+    if (!canManage) throw new Error("You do not have permission to perform this action.");
     if (!selectedProduct) return;
 
     if (confirmAction === "archive") {
@@ -408,12 +435,14 @@ function ProductsTab({
       : []),
   ];
 
+  if (!canView) return null;
+
   return (
     <div className="space-y-6">
       {/* Page heading and primary action */}
       <PageHeader
         title="Products & Inventory"
-        description="Manage your product catalogue, pricing and stock levels."
+        description={canManage ? "Manage your product catalogue, pricing and stock levels." : "View your product catalogue, selling prices and stock levels."}
         actions={
           canManage && (
             <Button onClick={handleAddProduct}>
@@ -448,7 +477,7 @@ function ProductsTab({
           <CardTitle>Product Catalogue</CardTitle>
 
           <CardDescription>
-            View and manage products in your inventory.
+            {canManage ? "View and manage products in your inventory." : "View products in your inventory."}
           </CardDescription>
         </CardHeader>
 
@@ -574,7 +603,7 @@ function ProductsTab({
 
                   <TableHead>Status</TableHead>
 
-                  {canManage && (
+                  {hasActions && (
                     <TableHead className="text-right">
                       Actions
                     </TableHead>
@@ -643,11 +672,12 @@ function ProductsTab({
                         )}
                       </TableCell>
 
-                      {canManage && (
+                      {hasActions && (
                         <TableCell>
                           <div className="flex items-center justify-end gap-1">
                             {archived ? (
-                              <Button
+                              canManage && (
+<Button
                                 variant="ghost"
                                 size="icon-sm"
                                 title="Restore product"
@@ -661,9 +691,11 @@ function ProductsTab({
                               >
                                 <RotateCcw className="size-4" />
                               </Button>
+)
                             ) : (
                               <>
-                                <Button
+                                {canManage && (
+<Button
                                   variant="ghost"
                                   size="icon-sm"
                                   title="Edit product"
@@ -674,8 +706,10 @@ function ProductsTab({
                                 >
                                   <Pencil className="size-4" />
                                 </Button>
+)}
 
-                                <Button
+                                {canAdjustStock && (
+<Button
                                   variant="ghost"
                                   size="icon-sm"
                                   title="Adjust stock"
@@ -686,8 +720,10 @@ function ProductsTab({
                                 >
                                   <ArrowLeftRight className="size-4" />
                                 </Button>
+)}
 
-                                <Button
+                                {canManage && (
+<Button
                                   variant="ghost"
                                   size="icon-sm"
                                   title="Archive product"
@@ -702,6 +738,7 @@ function ProductsTab({
                                 >
                                   <Archive className="size-4" />
                                 </Button>
+)}
                               </>
                             )}
                           </div>
@@ -716,22 +753,27 @@ function ProductsTab({
         </CardContent>
       </Card>
 
-      {/* Product management dialogs */}
-      {canManage && (
-        <>
-          <ProductFormDialog
-            open={productDialogOpen}
-            onOpenChange={setProductDialogOpen}
-            product={selectedProduct}
-            onSubmit={handleSaveProduct}
-          />
-
+      {canAdjustStock && (
           <StockAdjustmentDialog
             open={stockDialogOpen}
             onOpenChange={setStockDialogOpen}
             product={selectedProduct}
             onSubmit={handleSaveAdjustment}
           />
+      )}
+
+      {/* Product management dialogs */}
+      {canManage && (
+        <>
+          <ProductFormDialog
+            open={productDialogOpen}
+            onOpenChange={setProductDialogOpen}
+            product={showCosts ? selectedProduct : selectedProduct && Object.fromEntries(Object.entries(selectedProduct).filter(([key]) => key !== "costPrice"))}
+            showCosts={showCosts}
+            onSubmit={handleSaveProduct}
+          />
+
+
 
           <ConfirmDialog
             open={confirmOpen}
