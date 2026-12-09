@@ -9,6 +9,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+import { useAuth } from "../context/AuthContext";
+import { PERMISSIONS } from "../config/permissions";
+
 import { PageHeader } from "../components/common/PageHeader";
 import { StatCard } from "../components/common/StatCard";
 import {
@@ -57,7 +60,7 @@ function formatPercentage(value) {
     : `${Number(value).toFixed(1)}%`;
 }
 
-// Display the main business performance dashboard.
+// Display dashboard information permitted by the user's role.
 function OverviewTab({
   metrics,
   salesPerformance = [],
@@ -71,26 +74,67 @@ function OverviewTab({
 }) {
   const navigate = useNavigate();
 
+  const {
+    hasPermission,
+    hasAnyPermission,
+  } = useAuth();
+
   const [dateRange, setDateRange] = useState(
     () => getDateRange("today")
   );
+
+  // Resolve dashboard permissions from the active workspace.
+  const canViewDashboard = hasPermission(
+    PERMISSIONS.VIEW_DASHBOARD
+  );
+
+  const canViewAllSales = hasPermission(
+    PERMISSIONS.VIEW_ALL_SALES
+  );
+
+  const canViewSales = hasAnyPermission([
+    PERMISSIONS.VIEW_OWN_SALES,
+    PERMISSIONS.VIEW_ALL_SALES,
+  ]);
+
+  const canRecordSales = hasPermission(
+    PERMISSIONS.RECORD_SALES
+  );
+
+  const canViewProfit =
+    showProfit &&
+    hasPermission(PERMISSIONS.VIEW_PROFIT);
+
+  const canViewCustomerDebts =
+    showDebts &&
+    hasPermission(PERMISSIONS.VIEW_CUSTOMER_DEBTS);
+
+  const canViewSupplierDebts =
+    showDebts &&
+    hasPermission(PERMISSIONS.VIEW_SUPPLIER_DEBTS);
+
+  const canViewDebts =
+    canViewCustomerDebts || canViewSupplierDebts;
 
   function handleDateRangeChange(range) {
     setDateRange(range);
     onDateRangeChange?.(range);
   }
 
-  // Define the dashboard metrics and their display properties.
+  // The dashboard service must supply sales data scoped
+  // to the authenticated user's permitted reporting scope.
   const statCards = [
     {
       id: "sales",
-      title: "Total Sales",
+      title: canViewAllSales ? "Total Sales" : "My Sales",
       value: formatCurrency(metrics?.netSales),
-      description: "Net sales after returns",
+      description: canViewAllSales
+        ? "Net sales after returns"
+        : "Your net sales after returns",
       icon: Wallet,
       variant: "primary",
     },
-    ...(showProfit
+    ...(canViewProfit
       ? [
           {
             id: "profit",
@@ -112,27 +156,49 @@ function OverviewTab({
       : []),
     {
       id: "transactions",
-      title: "Transactions",
+      title: canViewAllSales
+        ? "Transactions"
+        : "My Transactions",
       value: formatNumber(metrics?.transactionCount),
-      description: "Recorded sales in selected period",
+      description: canViewAllSales
+        ? "Recorded sales in selected period"
+        : "Your recorded sales in selected period",
       icon: ReceiptText,
       variant: "default",
     },
   ];
+
+  // Exclude profit values from chart data when unauthorized.
+  const chartData = canViewProfit
+    ? salesPerformance
+    : salesPerformance.map(({ label, sales }) => ({
+        label,
+        sales,
+      }));
+
+  const dashboardDescription = !canViewAllSales
+    ? "Monitor your sales and transaction performance."
+    : canViewDebts
+      ? "Monitor business performance, sales and outstanding balances."
+      : "Monitor business performance and sales.";
+
+  if (!canViewDashboard) return null;
 
   return (
     <div className="space-y-6">
       {/* Dashboard heading and primary action */}
       <PageHeader
         title="Overview"
-        description="Monitor your business performance, sales and outstanding balances."
+        description={dashboardDescription}
         actions={
-          <Button
-            onClick={() => navigate("/dashboard/sell")}
-          >
-            <Plus className="size-4" />
-            Record Sale
-          </Button>
+          canRecordSales ? (
+            <Button
+              onClick={() => navigate("/dashboard/sell")}
+            >
+              <Plus className="size-4" />
+              Record Sale
+            </Button>
+          ) : undefined
         }
       />
 
@@ -143,96 +209,137 @@ function OverviewTab({
       />
 
       {/* Key performance indicators */}
-      <section
-        aria-label="Key performance indicators"
-        className={
-          showProfit
-            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-            : "grid grid-cols-1 gap-4 sm:grid-cols-2"
-        }
-      >
-        {statCards.map(({ id, ...stat }) =>
-          loading ? (
-            <StatCardSkeleton key={id} />
-          ) : (
-            <StatCard key={id} {...stat} />
-          )
-        )}
-      </section>
-
-      {/* Sales performance and outstanding balances */}
-      <section
-        aria-label="Business performance"
-        className={
-          showDebts
-            ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-3"
-            : "grid grid-cols-1 gap-6"
-        }
-      >
-        <SalesChart
-          data={salesPerformance}
-          loading={loading}
-          showProfit={showProfit}
-          description={
-            showProfit
-              ? "Track net sales and gross profit over time."
-              : "Track net sales over time."
+      {canViewSales && (
+        <section
+          aria-label="Key performance indicators"
+          className={
+            canViewProfit
+              ? "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+              : "grid grid-cols-1 gap-4 sm:grid-cols-2"
           }
-          className={showDebts ? "xl:col-span-2" : ""}
-        />
+        >
+          {statCards.map(({ id, ...stat }) =>
+            loading ? (
+              <StatCardSkeleton key={id} />
+            ) : (
+              <StatCard key={id} {...stat} />
+            )
+          )}
+        </section>
+      )}
 
-        {showDebts && (
-          <DebtSummary
-            customerDebt={debtSummary?.customerDebt}
-            supplierDebt={debtSummary?.supplierDebt}
-            customerCount={debtSummary?.customerCount}
-            supplierCount={debtSummary?.supplierCount}
-            loading={debtLoading}
-          />
-        )}
-      </section>
+      {/* Sales performance and permitted outstanding balances */}
+      {(canViewSales || canViewDebts) && (
+        <section
+          aria-label="Performance summary"
+          className={
+            canViewSales && canViewDebts
+              ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-3"
+              : "grid grid-cols-1 gap-6"
+          }
+        >
+          {canViewSales && (
+            <SalesChart
+              data={chartData}
+              loading={loading}
+              showProfit={canViewProfit}
+              description={
+                canViewProfit
+                  ? "Track net sales and gross profit over time."
+                  : canViewAllSales
+                    ? "Track net sales over time."
+                    : "Track your net sales over time."
+              }
+              className={
+                canViewDebts ? "xl:col-span-2" : ""
+              }
+            />
+          )}
 
-      {/* Recent sales transactions */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle>Recent Sales</CardTitle>
+          {canViewDebts && (
+            <DebtSummary
+              customerDebt={
+                canViewCustomerDebts
+                  ? debtSummary?.customerDebt
+                  : undefined
+              }
+              supplierDebt={
+                canViewSupplierDebts
+                  ? debtSummary?.supplierDebt
+                  : undefined
+              }
+              customerCount={
+                canViewCustomerDebts
+                  ? debtSummary?.customerCount
+                  : undefined
+              }
+              supplierCount={
+                canViewSupplierDebts
+                  ? debtSummary?.supplierCount
+                  : undefined
+              }
+              showCustomerDebts={canViewCustomerDebts}
+              showSupplierDebts={canViewSupplierDebts}
+              loading={debtLoading}
+            />
+          )}
+        </section>
+      )}
 
-              <CardDescription>
-                Latest transactions in the selected period.
-              </CardDescription>
-            </div>
+      {/* Recent sales within the permitted reporting scope */}
+      {canViewSales && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle>
+                  {canViewAllSales
+                    ? "Recent Sales"
+                    : "My Recent Sales"}
+                </CardTitle>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/dashboard/sales")}
-            >
-              View All Sales
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-        </CardHeader>
+                <CardDescription>
+                  {canViewAllSales
+                    ? "Latest transactions in the selected period."
+                    : "Your latest transactions in the selected period."}
+                </CardDescription>
+              </div>
 
-        <CardContent>
-          <SalesTable
-            sales={recentSales.slice(0, 5)}
-            loading={loading}
-            compact
-            emptyAction={
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate("/dashboard/sell")}
+                onClick={() => navigate("/dashboard/sales")}
               >
-                <Plus className="size-4" />
-                Record Sale
+                {canViewAllSales
+                  ? "View All Sales"
+                  : "View My Sales"}
+
+                <ArrowRight className="size-4" />
               </Button>
-            }
-          />
-        </CardContent>
-      </Card>
+            </div>
+          </CardHeader>
+
+          <CardContent>
+            <SalesTable
+              sales={recentSales.slice(0, 5)}
+              loading={loading}
+              compact
+              emptyAction={
+                canRecordSales ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate("/dashboard/sell")}
+                  >
+                    <Plus className="size-4" />
+                    Record Sale
+                  </Button>
+                ) : undefined
+              }
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
