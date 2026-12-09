@@ -23,6 +23,8 @@ import {
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
+import { updateBusinessProfile } from "./services/businessService";
+
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
 
@@ -222,13 +224,28 @@ function BusinessSettings() {
     business,
     userId,
     isOwner,
+    loading,
   } = useAuth();
+
+  // Only business owners can update business information.
+  // The Cloud Function independently verifies authorization.
+  async function handleSaveBusiness(payload) {
+    if (!isOwner) {
+      throw new Error(
+        "You do not have permission to update this business."
+      );
+    }
+
+    return updateBusinessProfile(payload);
+  }
 
   return (
     <SettingsTab
       business={business}
       currentUserId={userId}
+      loading={loading}
       canManage={isOwner}
+      onSaveBusiness={handleSaveBusiness}
     />
   );
 }
