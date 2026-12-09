@@ -7,7 +7,6 @@ import {
 } from "framer-motion";
 
 import {
-  Store,
   ArrowLeft,
   Check,
 } from "lucide-react";
@@ -44,14 +43,16 @@ function PublicLayout() {
             "radial-gradient(ellipse at top right, #064e3b 0%, transparent 65%)",
         }}
       >
-        {/* Brand */}
+        {/* Desktop branding */}
         <Link
           to="/"
           className="inline-flex w-fit shrink-0 items-center gap-3"
         >
-          <div className="flex size-11 items-center justify-center rounded-xl bg-white/10">
-            <Store className="size-6" />
-          </div>
+          <img
+            src="/logo-icon-white.png"
+            alt=""
+            className="h-11 w-auto shrink-0 object-contain"
+          />
 
           <span className="text-2xl font-bold tracking-tight">
             KontaBooks
@@ -108,9 +109,11 @@ function PublicLayout() {
             to="/"
             className="inline-flex items-center gap-2.5 lg:hidden"
           >
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-white">
-              <Store className="size-5" />
-            </div>
+            <img
+              src="/logo-icon-colored.png"
+              alt=""
+              className="h-9 w-auto shrink-0 object-contain"
+            />
 
             <span className="text-xl font-bold tracking-tight">
               KontaBooks
