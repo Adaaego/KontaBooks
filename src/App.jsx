@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   BrowserRouter,
@@ -23,7 +23,11 @@ import {
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
-import { updateBusinessProfile } from "./services/businessService";
+import {
+  subscribeToBusinessSettings,
+  updateBusinessProfile,
+  updateReceiptSettings,
+} from "./services/businessService";
 
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
@@ -220,17 +224,81 @@ function BusinessWorkspace() {
 
 // Connect the settings page to the authenticated business.
 function BusinessSettings() {
+  const { businessId, userId } = useAuth();
+
+  // Reset local settings state when the workspace changes.
+  return (
+    <BusinessSettingsContent
+      key={`${userId}:${businessId}`}
+    />
+  );
+}
+
+// Subscribe to business settings and manage settings updates.
+function BusinessSettingsContent() {
   const {
     business,
+    businessId,
     userId,
     isOwner,
     loading,
+    hasWorkspaceAccess,
   } = useAuth();
+
+  const [settings, setSettings] = useState(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsError, setSettingsError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
+
+  // Keep general business settings synchronized with Firestore.
+  useEffect(() => {
+    if (!businessId || !hasWorkspaceAccess) {
+      return;
+    }
+
+    let active = true;
+    let unsubscribe;
+
+    function handleSettings(snapshot) {
+      if (!active) return;
+
+      setSettings(snapshot);
+      setSettingsError("");
+      setSettingsLoading(false);
+    }
+
+    function handleError(error) {
+      if (!active) return;
+
+      setSettings(null);
+      setSettingsError(
+        error?.message || "Unable to load business settings."
+      );
+      setSettingsLoading(false);
+    }
+
+    try {
+      unsubscribe = subscribeToBusinessSettings(
+        businessId,
+        handleSettings,
+        handleError
+      );
+    } catch (error) {
+      handleError(error);
+    }
+
+    // Remove the listener when leaving Settings or
+    // changing the authenticated workspace.
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [businessId, hasWorkspaceAccess, retryCount]);
 
   // Only business owners can update business information.
   // The Cloud Function independently verifies authorization.
   async function handleSaveBusiness(payload) {
-    if (!isOwner) {
+    if (!isOwner || !hasWorkspaceAccess) {
       throw new Error(
         "You do not have permission to update this business."
       );
@@ -239,14 +307,66 @@ function BusinessSettings() {
     return updateBusinessProfile(payload);
   }
 
+  // Save receipt preferences through the secure backend.
+  async function handleSaveReceiptSettings(payload) {
+    if (!isOwner || !hasWorkspaceAccess) {
+      throw new Error(
+        "You do not have permission to update receipt settings."
+      );
+    }
+
+    if (!settings || settingsLoading || settingsError) {
+      throw new Error(
+        "Receipt settings are unavailable. Please try again."
+      );
+    }
+
+    return updateReceiptSettings(payload);
+  }
+
+  function handleRetrySettings() {
+    setSettings(null);
+    setSettingsError("");
+    setSettingsLoading(true);
+    setRetryCount((previous) => previous + 1);
+  }
+
   return (
-    <SettingsTab
-      business={business}
-      currentUserId={userId}
-      loading={loading}
-      canManage={isOwner}
-      onSaveBusiness={handleSaveBusiness}
-    />
+    <div className="space-y-4">
+      {settingsError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-destructive/20 bg-destructive-light p-4"
+        >
+          <p className="text-sm text-destructive">
+            {settingsError}
+          </p>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetrySettings}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      <SettingsTab
+        business={business}
+        settings={settings}
+        currentUserId={userId}
+        loading={
+          loading ||
+          settingsLoading ||
+          Boolean(settingsError) ||
+          !settings
+        }
+        canManage={isOwner}
+        onSaveBusiness={handleSaveBusiness}
+        onSaveReceiptSettings={handleSaveReceiptSettings}
+      />
+    </div>
   );
 }
 
