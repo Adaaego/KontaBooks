@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Package, ArrowRight, AlertTriangle } from "lucide-react";
 import { cn } from "../../lib/util";
+import { useAuth } from "../../context/AuthContext";
+import { PERMISSIONS } from "../../config/permissions";
 
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -103,7 +105,7 @@ function StockAdjustmentForm({
     validQuantity &&
     !invalidStock &&
     stockChange !== 0 &&
-    Boolean(reason) &&
+    Boolean(adjustmentReasons[type]?.some((option) => option.value === reason)) &&
     (reason !== "other" || Boolean(notes.trim()));
 
   function handleTypeChange(nextType) {
@@ -407,10 +409,16 @@ function StockAdjustmentDialog({
   onSubmit,
   loading = false,
 }) {
+  const { hasPermission } = useAuth();
+  const canAdjustStock = hasPermission(PERMISSIONS.ADJUST_STOCK);
   const [saving, setSaving] = useState(false);
   const isBusy = loading || saving;
 
   async function handleSubmit(payload) {
+    if (!canAdjustStock || !product || product.status === "archived") {
+      throw new Error("You cannot adjust stock for this product.");
+    }
+
     setSaving(true);
 
     try {
@@ -420,7 +428,7 @@ function StockAdjustmentDialog({
     }
   }
 
-  if (!product) return null;
+  if (!canAdjustStock || !product || product.status === "archived") return null;
 
   return (
     <Dialog
