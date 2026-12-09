@@ -107,6 +107,35 @@ function validateText(
   return cleaned;
 }
 
+// Validate monetary amounts expressed in Ghana cedis.
+// Use integer pesewas to verify monetary precision.
+function validateMoney(value, label) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0
+  ) {
+    throw new HttpsError(
+      "invalid-argument",
+      `${label} must be a valid non-negative amount.`
+    );
+  }
+
+  const pesewas = Math.round(value * 100);
+
+  if (
+    !Number.isSafeInteger(pesewas) ||
+    pesewas / 100 !== value
+  ) {
+    throw new HttpsError(
+      "invalid-argument",
+      `${label} must be a valid amount with no more than two decimal places.`
+    );
+  }
+
+  return pesewas / 100;
+}
+
 // Verify that the authenticated user is an active business owner.
 // Use the same transaction for authorization and subsequent writes.
 async function requireBusinessOwner(request, transaction) {
@@ -510,6 +539,101 @@ exports.updateBusinessProfile = onCall(
       throw new HttpsError(
         "internal",
         "Unable to update your business profile. Please try again."
+      );
+    }
+  }
+);
+
+// Update the authenticated owner's receipt preferences.
+exports.updateReceiptSettings = onCall(
+  {
+    region: "us-central1",
+    maxInstances: 5,
+  },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Please sign in to continue."
+      );
+    }
+
+    const data = request.data ?? {};
+
+    const minimumReceiptValue = validateMoney(
+      data.minimumReceiptValue,
+      "Minimum receipt amount"
+    );
+
+    const receiptFooter = validateText(
+      data.receiptFooter,
+      "Receipt footer",
+      250
+    );
+
+    try {
+      return await db.runTransaction(async (transaction) => {
+        const {
+          userId,
+          businessId,
+          businessRef,
+        } = await requireBusinessOwner(
+          request,
+          transaction
+        );
+
+        const settingsRef = businessRef
+          .collection("settings")
+          .doc("general");
+
+        const settingsSnapshot = await transaction.get(
+          settingsRef
+        );
+
+        if (!settingsSnapshot.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Business settings could not be found."
+          );
+        }
+
+        const timestamp = FieldValue.serverTimestamp();
+
+        // Update the receipt footer on the business record.
+        transaction.update(businessRef, {
+          receiptFooter,
+          updatedAt: timestamp,
+          updatedBy: userId,
+        });
+
+        // Update receipt printing preferences.
+        // Paper width remains fixed at 80mm.
+        transaction.update(settingsRef, {
+          minimumReceiptValue,
+          updatedAt: timestamp,
+          updatedBy: userId,
+        });
+
+        return {
+          success: true,
+          businessId,
+          minimumReceiptValue,
+          receiptFooter,
+        };
+      });
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error("Receipt settings update failed", {
+        userId: request.auth.uid,
+        code: error.code,
+      });
+
+      throw new HttpsError(
+        "internal",
+        "Unable to update receipt settings. Please try again."
       );
     }
   }
