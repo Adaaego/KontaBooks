@@ -1,6 +1,9 @@
 import { Users, Truck, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
+
 import { cn } from "../../lib/util";
+import { useAuth } from "../../context/AuthContext";
+import { PERMISSIONS } from "../../config/permissions";
 
 import {
   Card,
@@ -105,57 +108,86 @@ function DebtSummaryItem({
   );
 }
 
-// Summarize outstanding customer and supplier balances.
+// Summarize outstanding balances permitted by the user's role.
 function DebtSummary({
   customerDebt,
   supplierDebt,
   customerCount,
   supplierCount,
+  showCustomerDebts = true,
+  showSupplierDebts = true,
   loading = false,
   className,
 }) {
+  const { hasPermission } = useAuth();
+
+  // Visibility props can restrict access but cannot grant permissions.
+  const canViewCustomerDebts =
+    showCustomerDebts &&
+    hasPermission(PERMISSIONS.VIEW_CUSTOMER_DEBTS);
+
+  const canViewSupplierDebts =
+    showSupplierDebts &&
+    hasPermission(PERMISSIONS.VIEW_SUPPLIER_DEBTS);
+
+  // Hide the entire summary when neither category is accessible.
+  if (!canViewCustomerDebts && !canViewSupplierDebts) {
+    return null;
+  }
+
+  const description =
+    canViewCustomerDebts && canViewSupplierDebts
+      ? "Monitor money owed to and by your business."
+      : canViewCustomerDebts
+        ? "Monitor money owed to your business."
+        : "Monitor money your business owes.";
+
   return (
     <Card className={cn("min-w-0", className)}>
       <CardHeader>
         <CardTitle>Outstanding Debts</CardTitle>
 
         <CardDescription>
-          Monitor money owed to and by your business.
+          {description}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <DebtSummaryItem
-          title="Customer Debts"
-          description="Money owed to your business"
-          amount={customerDebt}
-          count={customerCount}
-          countLabel={
-            customerCount === 1
-              ? "customer with outstanding debt"
-              : "customers with outstanding debt"
-          }
-          icon={Users}
-          variant="receivable"
-          path="/dashboard/customer-debts"
-          loading={loading}
-        />
+        {canViewCustomerDebts && (
+          <DebtSummaryItem
+            title="Customer Debts"
+            description="Money owed to your business"
+            amount={customerDebt}
+            count={customerCount}
+            countLabel={
+              customerCount === 1
+                ? "customer with outstanding debt"
+                : "customers with outstanding debt"
+            }
+            icon={Users}
+            variant="receivable"
+            path="/dashboard/customer-debts"
+            loading={loading}
+          />
+        )}
 
-        <DebtSummaryItem
-          title="Supplier Debts"
-          description="Money your business owes"
-          amount={supplierDebt}
-          count={supplierCount}
-          countLabel={
-            supplierCount === 1
-              ? "supplier with outstanding debt"
-              : "suppliers with outstanding debt"
-          }
-          icon={Truck}
-          variant="payable"
-          path="/dashboard/supplier-debts"
-          loading={loading}
-        />
+        {canViewSupplierDebts && (
+          <DebtSummaryItem
+            title="Supplier Debts"
+            description="Money your business owes"
+            amount={supplierDebt}
+            count={supplierCount}
+            countLabel={
+              supplierCount === 1
+                ? "supplier with outstanding debt"
+                : "suppliers with outstanding debt"
+            }
+            icon={Truck}
+            variant="payable"
+            path="/dashboard/supplier-debts"
+            loading={loading}
+          />
+        )}
       </CardContent>
     </Card>
   );
