@@ -9,6 +9,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { useAuth } from "../../context/AuthContext";
+import { PERMISSIONS } from "../../config/permissions";
+
 import {
   Card,
   CardHeader,
@@ -37,9 +40,22 @@ function formatCurrency(value) {
   return currencyFormatter.format(value);
 }
 
-// Display detailed sales information when hovering over the chart.
-function SalesTooltip({ active, payload, label }) {
+// Display only authorized chart values in the tooltip.
+function SalesTooltip({
+  active,
+  payload,
+  label,
+  showProfit,
+}) {
   if (!active || !payload?.length) return null;
+
+  const visibleEntries = payload.filter(
+    (entry) =>
+      entry.dataKey === "sales" ||
+      (showProfit && entry.dataKey === "profit")
+  );
+
+  if (!visibleEntries.length) return null;
 
   return (
     <div className="min-w-40 space-y-3 rounded-card border border-border bg-surface p-3 shadow-dropdown">
@@ -47,7 +63,7 @@ function SalesTooltip({ active, payload, label }) {
         {label}
       </p>
 
-      {payload.map((entry) => (
+      {visibleEntries.map((entry) => (
         <div
           key={entry.dataKey}
           className="flex items-center justify-between gap-5"
@@ -72,27 +88,57 @@ function SalesTooltip({ active, payload, label }) {
   );
 }
 
-// Display sales and gross profit trends for a selected period.
+// Display sales and profit trends according to permissions.
 function SalesChart({
   data = [],
   loading = false,
   showProfit = true,
   title = "Sales Performance",
-  description = "Track sales and gross profit over time.",
+  description,
   className,
 }) {
+  const {
+    hasPermission,
+    hasAnyPermission,
+  } = useAuth();
+
+  const canViewSales = hasAnyPermission([
+    PERMISSIONS.VIEW_OWN_SALES,
+    PERMISSIONS.VIEW_ALL_SALES,
+  ]);
+
+  const canViewProfit =
+    showProfit &&
+    hasPermission(PERMISSIONS.VIEW_PROFIT);
+
+  // Prevent unauthorized users from viewing sales charts.
+  if (!canViewSales) return null;
+
+  // Pass only authorized fields to the chart library.
+  const chartData = data.map(({ label, sales, profit }) => ({
+    label,
+    sales,
+    ...(canViewProfit ? { profit } : {}),
+  }));
+
+  const chartDescription = canViewProfit
+    ? description || "Track net sales and gross profit over time."
+    : "Track net sales over time.";
+
   return (
     <Card className={cn("min-w-0", className)}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
 
-        <CardDescription>{description}</CardDescription>
+        <CardDescription>
+          {chartDescription}
+        </CardDescription>
       </CardHeader>
 
       <CardContent>
         {loading ? (
           <Skeleton className="h-72 w-full" />
-        ) : data.length === 0 ? (
+        ) : chartData.length === 0 ? (
           <div className="flex min-h-72 items-center justify-center">
             <EmptyState
               icon={BarChart3}
@@ -113,7 +159,7 @@ function SalesChart({
                 </span>
               </div>
 
-              {showProfit && (
+              {canViewProfit && (
                 <div className="flex items-center gap-2">
                   <span className="size-2.5 rounded-full bg-chart-3" />
 
@@ -128,7 +174,7 @@ function SalesChart({
             <div className="h-64 w-full min-w-0 sm:h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={data}
+                  data={chartData}
                   margin={{
                     top: 10,
                     right: 12,
@@ -169,7 +215,11 @@ function SalesChart({
                   />
 
                   <Tooltip
-                    content={<SalesTooltip />}
+                    content={
+                      <SalesTooltip
+                        showProfit={canViewProfit}
+                      />
+                    }
                     cursor={{
                       stroke: "var(--color-border)",
                       strokeDasharray: "4 4",
@@ -188,7 +238,7 @@ function SalesChart({
                     activeDot={{ r: 4 }}
                   />
 
-                  {showProfit && (
+                  {canViewProfit && (
                     <Area
                       type="monotone"
                       dataKey="profit"
