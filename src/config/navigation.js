@@ -9,6 +9,13 @@ import {
   Settings,
 } from "lucide-react";
 
+import {
+  PERMISSIONS,
+  hasAnyPermission,
+} from "./permissions";
+
+const P = PERMISSIONS;
+
 // Central navigation configuration for the application.
 export const navigationGroups = [
   {
@@ -21,30 +28,41 @@ export const navigationGroups = [
         path: "/dashboard",
         icon: LayoutDashboard,
         end: true,
+        permissions: [P.VIEW_DASHBOARD],
       },
       {
         id: "sell",
         label: "Record Sale",
         path: "/dashboard/sell",
         icon: ShoppingCart,
+        permissions: [P.RECORD_SALES],
       },
       {
         id: "sales",
         label: "Sales & Receipts",
         path: "/dashboard/sales",
         icon: ReceiptText,
+        permissions: [
+          P.VIEW_OWN_SALES,
+          P.VIEW_ALL_SALES,
+        ],
       },
       {
         id: "products",
         label: "Products & Inventory",
         path: "/dashboard/products",
         icon: Package,
+        permissions: [P.VIEW_PRODUCTS],
       },
       {
         id: "returns",
         label: "Returns",
         path: "/dashboard/returns",
         icon: RotateCcw,
+        permissions: [
+          P.VIEW_OWN_RETURNS,
+          P.VIEW_ALL_RETURNS,
+        ],
       },
     ],
   },
@@ -57,12 +75,14 @@ export const navigationGroups = [
         label: "Customer Debts",
         path: "/dashboard/customer-debts",
         icon: Users,
+        permissions: [P.VIEW_CUSTOMER_DEBTS],
       },
       {
         id: "supplier-debts",
         label: "Supplier Debts",
         path: "/dashboard/supplier-debts",
         icon: Truck,
+        permissions: [P.VIEW_SUPPLIER_DEBTS],
       },
     ],
   },
@@ -75,6 +95,7 @@ export const navigationGroups = [
         label: "Settings",
         path: "/dashboard/settings",
         icon: Settings,
+        permissions: [P.VIEW_SETTINGS],
       },
     ],
   },
@@ -97,6 +118,47 @@ export const mobileNavigationItems = mobileNavigationIds
   .map((id) => navigationItems.find((item) => item.id === id))
   .filter(Boolean);
 
+// Check whether a role can access a navigation item.
+// Access requires at least one of the item's permissions.
+export function canAccessNavigationItem(role, item) {
+  if (
+    !item ||
+    !Array.isArray(item.permissions) ||
+    item.permissions.length === 0
+  ) {
+    return false;
+  }
+
+  return hasAnyPermission(role, item.permissions);
+}
+
+// Return navigation groups containing only permitted items.
+// Remove groups that have no accessible items.
+export function getAccessibleNavigationGroups(role) {
+  return navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        canAccessNavigationItem(role, item)
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+// Return all navigation items accessible to the role.
+export function getAccessibleNavigationItems(role) {
+  return navigationItems.filter((item) =>
+    canAccessNavigationItem(role, item)
+  );
+}
+
+// Return permitted items for the mobile navigation bar.
+export function getAccessibleMobileNavigationItems(role) {
+  return mobileNavigationItems.filter((item) =>
+    canAccessNavigationItem(role, item)
+  );
+}
+
 // Resolve the active navigation item from the current route.
 export function getNavigationItem(pathname) {
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
@@ -111,6 +173,13 @@ export function getNavigationItem(pathname) {
       normalizedPath.startsWith(`${item.path}/`)
     );
   });
+}
+
+// Check whether a role can access a configured dashboard route.
+export function canAccessRoute(role, pathname) {
+  const item = getNavigationItem(pathname);
+
+  return canAccessNavigationItem(role, item);
 }
 
 // Resolve the page title for the top navigation bar.
