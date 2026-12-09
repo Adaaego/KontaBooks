@@ -47,6 +47,7 @@ import { LoadingScreen } from "./components/common/LoadingScreen";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 import { OverviewTab } from "./tabs/OverviewTab";
@@ -112,7 +113,7 @@ function WorkspaceAccessError({ message }) {
 
 // Prevent authenticated users from accessing login
 // and registration pages.
-function GuestRoute() {
+function GuestRoute({ passwordSetupRequired }) {
   const {
     loading,
     isAuthenticated,
@@ -129,16 +130,12 @@ function GuestRoute() {
     return <Outlet />;
   }
 
-  if (hasWorkspaceAccess) {
-    return <Navigate to="/dashboard" replace />;
+  if (passwordSetupRequired || mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
   }
 
-  if (mustChangePassword) {
-    return (
-      <WorkspaceAccessError
-        message="You must change your temporary password before accessing your workspace. Password setup is not available yet."
-      />
-    );
+  if (hasWorkspaceAccess) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return (
@@ -153,7 +150,7 @@ function GuestRoute() {
 
 // Protect the business workspace from unauthenticated
 // users and accounts without valid business membership.
-function ProtectedRoute() {
+function ProtectedRoute({ passwordSetupRequired }) {
   const {
     loading,
     isAuthenticated,
@@ -170,12 +167,8 @@ function ProtectedRoute() {
     return <Navigate to="/login" replace />;
   }
 
-  if (mustChangePassword) {
-    return (
-      <WorkspaceAccessError
-        message="You must change your temporary password before accessing your workspace. Password setup is not available yet."
-      />
-    );
+  if (passwordSetupRequired || mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
   }
 
   if (!hasWorkspaceAccess) {
@@ -190,6 +183,31 @@ function ProtectedRoute() {
   }
 
   return <Outlet />;
+}
+
+// Restrict password setup to authenticated accounts that require it.
+function PasswordSetupRoute({ passwordSetupRequired }) {
+  const { loading, isAuthenticated, hasWorkspaceAccess,
+    mustChangePassword, error } = useAuth();
+
+  if (!isAuthenticated && !loading) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Keep the form mounted while the password update and sign-out finish.
+  if (isAuthenticated && passwordSetupRequired) {
+    return <Outlet />;
+  }
+
+  if (loading) return <LoadingScreen />;
+
+  if (mustChangePassword) return <Outlet />;
+
+  if (hasWorkspaceAccess) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <WorkspaceAccessError message={error || "Your account does not have access to this workspace."} />;
 }
 
 // Connect the shared dashboard layout to the
@@ -494,7 +512,7 @@ function PublicPageTransition({ children }) {
 }
 
 // Handle public navigation independently of the dashboard.
-function PublicRoutes() {
+function PublicRoutes({ passwordSetupRequired }) {
   const location = useLocation();
   const { login, registerOwner } = useAuth();
 
@@ -504,7 +522,8 @@ function PublicRoutes() {
 
   const isAuthPage =
     pathname === "/login" ||
-    pathname === "/register";
+    pathname === "/register" ||
+    pathname === "/change-password";
 
   // Preserve the shared authentication layout when
   // switching between login and registration.
@@ -521,7 +540,7 @@ function PublicRoutes() {
             <Route path="/" element={<LandingPage />} />
 
             {/* Authentication pages */}
-            <Route element={<GuestRoute />}>
+            <Route element={<GuestRoute passwordSetupRequired={passwordSetupRequired} />}>
               <Route element={<PublicLayout />}>
                 <Route
                   path="/login"
@@ -537,6 +556,12 @@ function PublicRoutes() {
               </Route>
             </Route>
 
+            <Route element={<PasswordSetupRoute passwordSetupRequired={passwordSetupRequired} />}>
+              <Route element={<PublicLayout />}>
+                <Route path="/change-password" element={<ChangePasswordPage />} />
+              </Route>
+            </Route>
+
             {/* Handle unknown public routes */}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
@@ -549,10 +574,25 @@ function PublicRoutes() {
 // Keep public page transitions separate from the
 // protected business workspace.
 function AppRoutes() {
+  const { userId, loading, mustChangePassword } = useAuth();
+  const [setupUserId, setSetupUserId] = useState(null);
+
+  // Retain the password setup restriction for this session until sign-out.
+  // Firestore may clear the password flags before the callable returns.
+  if (setupUserId !== null && setupUserId !== userId) {
+    setSetupUserId(null);
+  } else if (!loading && userId && mustChangePassword && setupUserId !== userId) {
+    setSetupUserId(userId);
+  }
+
+  const passwordSetupRequired = Boolean(
+    userId && (setupUserId === userId || (!loading && mustChangePassword))
+  );
+
   return (
     <Routes>
       {/* Protected business workspace */}
-      <Route element={<ProtectedRoute />}>
+      <Route element={<ProtectedRoute passwordSetupRequired={passwordSetupRequired} />}>
         <Route
           path="/dashboard"
           element={<BusinessWorkspace />}
@@ -587,7 +627,7 @@ function AppRoutes() {
       </Route>
 
       {/* Public pages and authentication */}
-      <Route path="*" element={<PublicRoutes />} />
+      <Route path="*" element={<PublicRoutes passwordSetupRequired={passwordSetupRequired} />} />
     </Routes>
   );
 }
