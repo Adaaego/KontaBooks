@@ -1,7 +1,9 @@
 import { NavLink } from "react-router-dom";
 import { Store, X } from "lucide-react";
+
 import { cn } from "../../lib/util";
-import { navigationGroups } from "../../config/navigation";
+import { useAuth } from "../../context/AuthContext";
+import { getAccessibleNavigationGroups } from "../../config/navigation";
 import { Button } from "../ui/Button";
 
 // Display a navigation link with active and hover states.
@@ -44,6 +46,13 @@ function Sidebar({
   onClose,
   ...props
 }) {
+  const { role, hasWorkspaceAccess } = useAuth();
+
+  // Only display navigation permitted by the active business role.
+  const accessibleGroups = hasWorkspaceAccess
+    ? getAccessibleNavigationGroups(role)
+    : [];
+
   return (
     <aside
       {...props}
@@ -89,13 +98,13 @@ function Sidebar({
         )}
       </div>
 
-      {/* Navigation groups */}
+      {/* Permission-based navigation groups */}
       <nav
         aria-label="Main navigation"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6"
       >
         <div className="flex flex-col gap-7">
-          {navigationGroups.map((group) => (
+          {accessibleGroups.map((group) => (
             <div key={group.id}>
               <h2 className="mb-2.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {group.label}
