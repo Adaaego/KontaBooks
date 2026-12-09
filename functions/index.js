@@ -659,3 +659,14 @@ exports.resetStaffPassword =
 
 exports.updateMemberStatus =
   staffFunctions.updateMemberStatus;
+
+// Initialize password management Cloud Functions.
+const { createPasswordFunctions } = require("./password");
+
+const passwordFunctions = createPasswordFunctions({
+  auth,
+  db,
+});
+
+exports.changeAccountPassword =
+  passwordFunctions.changeAccountPassword;

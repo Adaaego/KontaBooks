@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { normalizePhoneNumber } from "../lib/auth";
+import { getRoleLabel } from "../config/permissions";
 
 import { PageHeader } from "../components/common/PageHeader";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
@@ -69,20 +70,25 @@ const settingsSections = [
   },
 ];
 
+const STAFF_ROLES = ["manager", "attendant"];
+
 const rolePermissions = [
-  { label: "Record sales", staff: true },
-  { label: "View own sales and receipts", staff: true },
-  { label: "View all business sales", staff: false },
-  { label: "View product selling prices", staff: true },
-  { label: "View cost prices and profit", staff: false },
-  { label: "Manage products and inventory", staff: false },
-  { label: "Record customer credit sales", staff: true },
-  { label: "Request customer returns", staff: true },
-  { label: "Approve or reject returns", staff: false },
-  { label: "Manage customer and supplier debts", staff: false },
-  { label: "Record debt payments", staff: false },
-  { label: "Manage staff and permissions", staff: false },
-  { label: "Manage business settings", staff: false },
+  { label: "Record sales", manager: true, attendant: true },
+  { label: "View own sales and receipts", manager: true, attendant: true },
+  { label: "View all business sales", manager: true, attendant: false },
+  { label: "View product selling prices", manager: true, attendant: true },
+  { label: "View cost prices and profit", manager: false, attendant: false },
+  { label: "Manage products and inventory", manager: true, attendant: false },
+  { label: "Record customer credit sales", manager: true, attendant: true },
+  { label: "Request customer returns", manager: true, attendant: true },
+  { label: "View all returns", manager: true, attendant: false },
+  { label: "Approve or reject returns", manager: false, attendant: false },
+  { label: "View customer debts", manager: true, attendant: false },
+  { label: "Manage customer debts", manager: false, attendant: false },
+  { label: "Record customer debt payments", manager: true, attendant: false },
+  { label: "Manage supplier debts and payments", manager: false, attendant: false },
+  { label: "Manage staff and permissions", manager: false, attendant: false },
+  { label: "Manage business settings", manager: false, attendant: false },
 ];
 
 const textareaClassName =
@@ -814,6 +820,7 @@ function AddStaffDialog({
   const [form, setForm] = useState({
     name: "",
     phoneNumber: "",
+    role: "attendant",
   });
 
   const [saving, setSaving] = useState(false);
@@ -841,13 +848,18 @@ function AddStaffDialog({
       form.phoneNumber
     );
 
-    if (!name) {
+    if (!name || name.length > 120) {
       setError("Enter the staff member's full name.");
       return;
     }
 
     if (!phoneNumber) {
       setError("Enter a valid Ghanaian mobile number.");
+      return;
+    }
+
+    if (!STAFF_ROLES.includes(form.role)) {
+      setError("Select a valid staff role.");
       return;
     }
 
@@ -864,7 +876,7 @@ function AddStaffDialog({
       const result = await onCreate({
         name,
         phoneNumber,
-        role: "staff",
+        role: form.role,
       });
 
       if (
@@ -925,7 +937,7 @@ function AddStaffDialog({
               id="staff-name"
               value={form.name}
               required
-              maxLength={150}
+              maxLength={120}
               disabled={saving}
               placeholder="Enter full name"
               onChange={(event) =>
@@ -965,12 +977,23 @@ function AddStaffDialog({
             </div>
           </FormField>
 
-          <FormField label="Role" id="staff-role">
-            <Input
+          <FormField label="Role" id="staff-role" required>
+            <select
               id="staff-role"
-              value="Staff"
-              disabled
-            />
+              value={form.role}
+              disabled={saving}
+              required
+              className="w-full rounded-control border border-input bg-surface px-3 py-2 text-sm focus:ring-2 focus:ring-ring/15"
+              onChange={(event) => updateField("role", event.target.value)}
+            >
+              <option value="attendant">Attendant</option>
+              <option value="manager">Manager</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              {form.role === "manager"
+                ? "Manage inventory, view business sales and record customer debt payments."
+                : "Record sales and request returns, with access to own transactions."}
+            </p>
           </FormField>
 
           <div className="flex items-start gap-2 rounded-control bg-info-light p-3 text-xs leading-relaxed text-info">
@@ -1009,6 +1032,14 @@ function AddStaffDialog({
 }
 
 function MemberStatus({ member }) {
+  if (member.pendingAccountOperation) {
+    return (
+      <Badge variant="warning" size="sm">
+        Account update pending
+      </Badge>
+    );
+  }
+
   if (
     member.status === "active" &&
     member.mustChangePassword
@@ -1090,7 +1121,10 @@ function RolePermissions() {
               </TableHead>
 
               <TableHead className="text-center">
-                Staff
+                Manager
+              </TableHead>
+              <TableHead className="text-center">
+                Attendant
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -1106,8 +1140,11 @@ function RolePermissions() {
 
                 <TableCell className="text-center">
                   <PermissionIndicator
-                    allowed={permission.staff}
+                    allowed={permission.manager}
                   />
+                </TableCell>
+                <TableCell className="text-center">
+                  <PermissionIndicator allowed={permission.attendant} />
                 </TableCell>
               </TableRow>
             ))}
@@ -1150,7 +1187,9 @@ function StaffSettings({
     return (
       canManage &&
       Boolean(member?.id) &&
-      member.role === "staff" &&
+      STAFF_ROLES.includes(member.role) &&
+      !member.pendingAccountOperation &&
+      !loading &&
       !isCurrentUser(member)
     );
   }
@@ -1182,6 +1221,10 @@ function StaffSettings({
       );
     }
 
+    if (!STAFF_ROLES.includes(payload.role)) {
+      throw new Error("Select a valid staff role.");
+    }
+
     if (!onCreateStaff) {
       throw new Error(
         "Staff account creation is not connected yet."
@@ -1191,7 +1234,7 @@ function StaffSettings({
     return onCreateStaff({
       name: payload.name,
       phoneNumber,
-      role: "staff",
+      role: payload.role,
     });
   }
 
@@ -1320,7 +1363,7 @@ function StaffSettings({
 
             {canManage && (
               <Button
-                disabled={loading}
+                disabled={loading || !Array.isArray(members) || !onCreateStaff}
                 onClick={() => setAddStaffOpen(true)}
               >
                 <UserPlus className="size-4" />
@@ -1344,7 +1387,7 @@ function StaffSettings({
               description={
                 Array.isArray(members)
                   ? "Create staff accounts to help manage your daily sales."
-                  : "Team members will appear when authentication is connected."
+                  : "Team information could not be loaded."
               }
               compact
             />
@@ -1404,11 +1447,9 @@ function StaffSettings({
                           }
                           size="sm"
                         >
-                          {member.role === "owner"
-                            ? "Owner"
-                            : member.role === "staff"
-                              ? "Staff"
-                              : "Unknown"}
+                          {["owner", ...STAFF_ROLES].includes(member.role)
+                            ? getRoleLabel(member.role)
+                            : "Unknown"}
                         </Badge>
                       </TableCell>
 
@@ -1504,6 +1545,7 @@ function SettingsTab({
   members,
   currentUserId,
   loading = false,
+  receiptSettingsLoading = loading,
   membersLoading = false,
   canManage = false,
   onSaveBusiness,
@@ -1527,7 +1569,7 @@ function SettingsTab({
           aria-label="Settings sections"
           className="flex gap-1 overflow-x-auto rounded-card border border-border bg-surface p-2 lg:flex-col"
         >
-          {settingsSections.map((section) => {
+          {settingsSections.filter((section) => canManage || section.id !== "staff").map((section) => {
             const Icon = section.icon;
 
             const isActive =
@@ -1559,7 +1601,7 @@ function SettingsTab({
 
         <div
           key={activeSection}
-          className="min-w-0 animate-page-enter space-y-6"
+          className="min-w-0 space-y-6"
         >
           {activeSection === "business" && (
             <BusinessProfile
@@ -1574,13 +1616,13 @@ function SettingsTab({
             <ReceiptSettings
               business={business}
               settings={settings}
-              loading={loading}
+              loading={receiptSettingsLoading}
               canManage={canManage}
               onSave={onSaveReceiptSettings}
             />
           )}
 
-          {activeSection === "staff" && (
+          {activeSection === "staff" && canManage && (
             <StaffSettings
               members={members}
               currentUserId={currentUserId}
