@@ -12,7 +12,7 @@ import {
   useReducedMotion,
 } from "framer-motion";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { cn } from "../lib/util";
 
@@ -119,7 +119,7 @@ function DashboardLayout({ user, businessName }) {
       {/* Main workspace expands when the sidebar closes */}
       <div
         className={cn(
-          "flex min-h-dvh min-w-0 flex-col",
+          "flex min-h-dvh w-full min-w-0 flex-col",
           "transition-[padding] duration-300 ease-smooth",
           sidebarOpen ? "lg:pl-64" : "lg:pl-0"
         )}
@@ -134,31 +134,30 @@ function DashboardLayout({ user, businessName }) {
           onProfileClick={() => navigate("/dashboard/settings")}
         />
 
+        {/* Use the entire available workspace without a maximum width */}
         <main
           id="main-content"
           className="
-            min-w-0 flex-1
+            w-full min-w-0 flex-1
             px-4 pt-5
             pb-[calc(6rem+env(safe-area-inset-bottom))]
             sm:px-6 sm:pt-6
             lg:px-8 lg:pb-8
           "
         >
-          <div className="mx-auto w-full max-w-[1600px]">
-            {/* Animate tab content without remounting navigation */}
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={pathname}
-                variants={contentVariants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="min-w-0"
-              >
-                {outlet}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+          {/* Animate tab content without remounting navigation */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={pathname}
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="w-full min-w-0"
+            >
+              {outlet}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
