@@ -29,6 +29,13 @@ import {
   updateReceiptSettings,
 } from "./services/businessService";
 
+import {
+  subscribeToStaff,
+  createStaffAccount,
+  resetStaffPassword,
+  updateMemberStatus,
+} from "./services/staffService";
+
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
 
@@ -250,6 +257,83 @@ function BusinessSettingsContent() {
   const [settingsError, setSettingsError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
+  const [members, setMembers] = useState(null);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [membersError, setMembersError] = useState("");
+  const [staffRetryCount, setStaffRetryCount] = useState(0);
+
+  // Subscribe to staff records only for active business owners.
+  useEffect(() => {
+    if (!businessId || !hasWorkspaceAccess || !isOwner) {
+      setMembers(null);
+      setMembersLoading(false);
+      setMembersError("");
+      return;
+    }
+
+    let active = true;
+    let unsubscribe;
+    setMembers(null);
+    setMembersLoading(true);
+    setMembersError("");
+
+    function handleMembers(records) {
+      if (!active) return;
+      setMembers(records);
+      setMembersError("");
+      setMembersLoading(false);
+    }
+
+    function handleError(error) {
+      if (!active) return;
+      setMembers(null);
+      setMembersError(error?.message || "Unable to load staff accounts.");
+      setMembersLoading(false);
+    }
+
+    try {
+      unsubscribe = subscribeToStaff(businessId, handleMembers, handleError);
+    } catch (error) {
+      handleError(error);
+    }
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [businessId, hasWorkspaceAccess, isOwner, staffRetryCount]);
+
+  function requireStaffAccess() {
+    if (!isOwner || !hasWorkspaceAccess) {
+      throw new Error("You do not have permission to manage staff accounts.");
+    }
+    if (membersLoading || membersError || !Array.isArray(members)) {
+      throw new Error("Staff records are unavailable. Please try again.");
+    }
+  }
+
+  async function handleCreateStaff(payload) {
+    requireStaffAccess();
+    return createStaffAccount(payload);
+  }
+
+  async function handleResetStaffPassword(memberId) {
+    requireStaffAccess();
+    return resetStaffPassword(memberId);
+  }
+
+  async function handleUpdateMemberStatus(memberId, status) {
+    requireStaffAccess();
+    return updateMemberStatus(memberId, status);
+  }
+
+  function handleRetryStaff() {
+    setMembers(null);
+    setMembersError("");
+    setMembersLoading(true);
+    setStaffRetryCount((previous) => previous + 1);
+  }
+
   // Keep general business settings synchronized with Firestore.
   useEffect(() => {
     if (!businessId || !hasWorkspaceAccess) {
@@ -352,11 +436,26 @@ function BusinessSettingsContent() {
         </div>
       )}
 
+      {isOwner && membersError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-destructive/20 bg-destructive-light p-4"
+        >
+          <p className="text-sm text-destructive">{membersError}</p>
+          <Button variant="outline" size="sm" onClick={handleRetryStaff}>
+            Retry staff records
+          </Button>
+        </div>
+      )}
+
       <SettingsTab
         business={business}
         settings={settings}
         currentUserId={userId}
-        loading={
+        members={isOwner ? members : null}
+        membersLoading={membersLoading}
+        loading={loading}
+        receiptSettingsLoading={
           loading ||
           settingsLoading ||
           Boolean(settingsError) ||
@@ -365,6 +464,9 @@ function BusinessSettingsContent() {
         canManage={isOwner}
         onSaveBusiness={handleSaveBusiness}
         onSaveReceiptSettings={handleSaveReceiptSettings}
+        onCreateStaff={handleCreateStaff}
+        onResetStaffPassword={handleResetStaffPassword}
+        onUpdateMemberStatus={handleUpdateMemberStatus}
       />
     </div>
   );
